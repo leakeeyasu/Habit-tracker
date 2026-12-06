@@ -2,6 +2,8 @@
 
 Design language: dark-theme mobile-first, inspired by the sample UI mockup.
 
+## Last updated: December 6, 2026
+
 ## Design Tokens (`constants/theme.ts`)
 
 | Token | Value | Usage |
