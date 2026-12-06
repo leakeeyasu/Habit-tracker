@@ -14,6 +14,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { useUser } from '../../lib/UserContext';
 
 const { width: SW } = Dimensions.get('window');
@@ -56,11 +57,12 @@ function HabitMiniCard({
   unit: string;
   color: string;
 }) {
+  const { colors: Colors } = useTheme();
   return (
-    <View style={[mini.card, { borderTopColor: color, borderTopWidth: 2 }]}>
-      <Text style={mini.value}>{value}</Text>
-      <Text style={mini.unit}>{unit}</Text>
-      <Text style={mini.label} numberOfLines={2}>{label}</Text>
+    <View style={[mini.card, { borderTopColor: color, borderTopWidth: 2 }, { backgroundColor: Colors.surface }]}>
+      <Text style={[mini.value, { color: Colors.textPrimary }]}>{value}</Text>
+      <Text style={[mini.unit, { color: Colors.textSecondary }]}>{unit}</Text>
+      <Text style={[mini.label, { color: Colors.textMuted }]} numberOfLines={2}>{label}</Text>
     </View>
   );
 }
@@ -80,10 +82,14 @@ const mini = StyleSheet.create({
 });
 
 function QuickChip({ icon, text, onPress }: { icon: string; text: string; onPress?: () => void }) {
+  const { colors: Colors } = useTheme();
   return (
-    <Pressable style={chip.wrap} onPress={onPress}>
+    <Pressable
+      style={[chip.wrap, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}
+      onPress={onPress}
+    >
       <Ionicons name={icon as any} size={12} color={Colors.orange} style={{ marginRight: 4 }} />
-      <Text style={chip.text} numberOfLines={1}>{text}</Text>
+      <Text style={[chip.text, { color: Colors.textSecondary }]} numberOfLines={1}>{text}</Text>
     </Pressable>
   );
 }
@@ -107,16 +113,17 @@ const chip = StyleSheet.create({
 });
 
 function ChatBubble({ message }: { message: Message }) {
+  const { colors: Colors } = useTheme();
   const isUser = message.role === 'user';
   return (
     <View style={[bubble.row, isUser && bubble.rowUser]}>
       {!isUser && (
-        <View style={bubble.aiAvatar}>
+        <View style={[bubble.aiAvatar, { backgroundColor: Colors.orange + '22' }]}>
           <Ionicons name="sparkles" size={14} color={Colors.orange} />
         </View>
       )}
-      <View style={[bubble.wrap, isUser ? bubble.wrapUser : bubble.wrapAi]}>
-        <Text style={[bubble.text, isUser && bubble.textUser]}>{message.text}</Text>
+      <View style={[bubble.wrap, isUser ? bubble.wrapUser : [bubble.wrapAi, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]]}>
+        <Text style={[bubble.text, isUser ? [bubble.textUser, { color: Colors.white }] : { color: Colors.textPrimary }]}>{message.text}</Text>
       </View>
     </View>
   );
@@ -157,11 +164,28 @@ const INITIAL_MESSAGES: Message[] = [
 ];
 
 export default function AssistantScreen() {
+  const { colors: Colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useUser();
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [input, setInput] = useState('');
   const scrollRef = useRef<ScrollView>(null);
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    notifBtn: { backgroundColor: Colors.surface },
+    avatar: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    greetingCard: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    greetingTitle: { color: Colors.textPrimary },
+    suggestLabel: { color: Colors.textSecondary },
+    inputBar: { borderTopColor: Colors.surfaceBorder, backgroundColor: Colors.bg },
+    input: { backgroundColor: Colors.surface, color: Colors.textPrimary, borderColor: Colors.surfaceBorder },
+    sendBtn: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    sendBtnActive: { backgroundColor: Colors.orange, borderColor: Colors.orange },
+  };
 
   function sendMessage(text?: string) {
     const msg = text ?? input.trim();
@@ -178,7 +202,7 @@ export default function AssistantScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -187,18 +211,18 @@ export default function AssistantScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerLeft}>
-            <Text style={styles.title}>AI Coach</Text>
-            <Pressable style={styles.notifBtn}>
+            <Text style={[styles.title, t.title]}>AI Coach</Text>
+            <Pressable style={[styles.notifBtn, t.notifBtn]}>
               <Ionicons name="notifications-outline" size={20} color={Colors.textSecondary} />
             </Pressable>
           </View>
           <Pressable>
-            <View style={styles.avatar}>
+            <View style={[styles.avatar, t.avatar]}>
               <Ionicons name="person" size={20} color={Colors.textSecondary} />
             </View>
           </Pressable>
         </View>
-        <Text style={styles.subtitle}>Data-driven recommendations for you</Text>
+        <Text style={[styles.subtitle, t.subtitle]}>Data-driven recommendations for you</Text>
 
         {/* Top habit cards */}
         <View style={styles.cardsRow}>
@@ -215,8 +239,8 @@ export default function AssistantScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Greeting */}
-          <View style={styles.greetingCard}>
-            <Text style={styles.greetingTitle}>
+          <View style={[styles.greetingCard, t.greetingCard]}>
+            <Text style={[styles.greetingTitle, t.greetingTitle]}>
               Hello {user?.displayName ?? 'there'} 👋
             </Text>
             {messages.map((m) => (
@@ -226,7 +250,7 @@ export default function AssistantScreen() {
 
           {/* Try Asking */}
           <View style={styles.suggestSection}>
-            <Text style={styles.suggestLabel}>Try Asking</Text>
+            <Text style={[styles.suggestLabel, t.suggestLabel]}>Try Asking</Text>
             <View style={styles.suggestGrid}>
               {QUICK_SUGGESTIONS.map((s) => (
                 <QuickChip key={s.text} {...s} onPress={() => sendMessage(s.text)} />
@@ -236,12 +260,12 @@ export default function AssistantScreen() {
         </ScrollView>
 
         {/* Input bar */}
-        <View style={styles.inputBar}>
+        <View style={[styles.inputBar, t.inputBar]}>
           <Pressable style={styles.addBtn}>
             <Ionicons name="add-circle-outline" size={22} color={Colors.textSecondary} />
           </Pressable>
           <TextInput
-            style={styles.input}
+            style={[styles.input, t.input]}
             value={input}
             onChangeText={setInput}
             placeholder="Ask me anything..."
@@ -250,7 +274,7 @@ export default function AssistantScreen() {
             onSubmitEditing={() => sendMessage()}
           />
           <TouchableOpacity
-            style={[styles.sendBtn, input.trim() && styles.sendBtnActive]}
+            style={[styles.sendBtn, t.sendBtn, input.trim() && [styles.sendBtnActive, t.sendBtnActive]]}
             onPress={() => sendMessage()}
             disabled={!input.trim()}
           >

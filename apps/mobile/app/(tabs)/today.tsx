@@ -13,6 +13,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
 
@@ -93,22 +94,23 @@ function computeStreak(habits: Habit[], logs: Log[]): number {
 // ─── Day dot ──────────────────────────────────────────────────────────────────
 
 function DayDot({ state }: { state: DayState }) {
+  const { colors: Colors } = useTheme();
   if (state === 'done') return (
     <View style={dot.wrap}>
       <Ionicons name="flame" size={22} color={Colors.orange} />
     </View>
   );
   if (state === 'missed') return (
-    <View style={[dot.wrap, dot.missed]}>
+    <View style={[dot.wrap, dot.missed, { backgroundColor: Colors.error + '22' }]}>
       <Ionicons name="close" size={16} color={Colors.error} />
     </View>
   );
   if (state === 'today') return (
-    <View style={[dot.wrap, dot.today]}>
-      <View style={dot.todayDot} />
+    <View style={[dot.wrap, dot.today, { backgroundColor: Colors.orange + '22', borderColor: Colors.orange }]}>
+      <View style={[dot.todayDot, { backgroundColor: Colors.orange }]} />
     </View>
   );
-  return <View style={[dot.wrap, dot.future]} />;
+  return <View style={[dot.wrap, dot.future, { backgroundColor: Colors.surfaceAlt }]} />;
 }
 
 const dot = StyleSheet.create({
@@ -122,6 +124,7 @@ const dot = StyleSheet.create({
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TodayScreen() {
+  const { colors: Colors } = useTheme();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
   const [checkedIn, setCheckedIn] = useState(false);
@@ -130,6 +133,20 @@ export default function TodayScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useUser();
   const today = isoDate(0);
+
+  // Theme color overrides layered on top of the static StyleSheet (which keeps layout/spacing)
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    card: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    muted: { color: Colors.textMuted },
+    avatar: { backgroundColor: Colors.orange + '22', borderColor: Colors.orange + '66' },
+    avatarInitial: { color: Colors.orange },
+    flameCircle: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    divider: { backgroundColor: Colors.surfaceBorder },
+    checkInDone: { borderColor: Colors.success + '66', backgroundColor: Colors.success + '18' },
+  };
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -204,7 +221,7 @@ export default function TodayScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
         <View style={styles.center}>
           <ActivityIndicator color={Colors.orange} size="large" />
         </View>
@@ -213,7 +230,7 @@ export default function TodayScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + Spacing.base }]}
@@ -225,16 +242,16 @@ export default function TodayScreen() {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerText}>
-            <Text style={styles.screenTitle}>Insights</Text>
-            <Text style={styles.screenSubtitle}>Data-driven recommendations for you</Text>
+            <Text style={[styles.screenTitle, t.title]}>Insights</Text>
+            <Text style={[styles.screenSubtitle, t.subtitle]}>Data-driven recommendations for you</Text>
           </View>
           <Pressable
-            style={styles.avatar}
+            style={[styles.avatar, t.avatar]}
             onPress={() => router.push('/(tabs)/profile')}
             hitSlop={8}
           >
             {user?.displayName ? (
-              <Text style={styles.avatarInitial}>
+              <Text style={[styles.avatarInitial, t.avatarInitial]}>
                 {user.displayName.charAt(0).toUpperCase()}
               </Text>
             ) : (
@@ -245,43 +262,43 @@ export default function TodayScreen() {
 
         {/* Streak hero */}
         <View style={styles.streakHero}>
-          <View style={[styles.flameCircle, Shadow.glow]}>
+          <View style={[styles.flameCircle, t.flameCircle, Shadow.glow]}>
             <Ionicons name="flame" size={52} color={Colors.orange} />
           </View>
-          <Text style={styles.streakNumber}>{streak}</Text>
-          <Text style={styles.streakLabel}>Daily Streak</Text>
+          <Text style={[styles.streakNumber, t.title]}>{streak}</Text>
+          <Text style={[styles.streakLabel, t.title]}>Daily Streak</Text>
           {user?.displayName ? (
-            <Text style={styles.streakSub}>
+            <Text style={[styles.streakSub, t.subtitle]}>
               {"You're doing great, "}
-              <Text style={styles.streakName}>{user.displayName}</Text>
+              <Text style={[styles.streakName, t.title]}>{user.displayName}</Text>
             </Text>
           ) : null}
         </View>
 
         {/* Week row */}
-        <View style={styles.weekCard}>
+        <View style={[styles.weekCard, t.card]}>
           {weekDays.map((d) => (
             <View key={d.date} style={styles.dayCol}>
-              <Text style={styles.dayShort}>{d.short}</Text>
+              <Text style={[styles.dayShort, t.muted]}>{d.short}</Text>
               <DayDot state={d.state} />
             </View>
           ))}
         </View>
 
         {/* Snapshot */}
-        <View style={styles.snapshotCard}>
+        <View style={[styles.snapshotCard, t.card]}>
           <View style={styles.snapshotHeader}>
             <Ionicons name="stats-chart-outline" size={14} color={Colors.orange} />
-            <Text style={styles.snapshotTitle}>Your Snapshot</Text>
+            <Text style={[styles.snapshotTitle, t.subtitle]}>Your Snapshot</Text>
           </View>
           <View style={styles.snapshotRow}>
             {SNAPSHOT.map((s, i) => (
               <React.Fragment key={s.label}>
                 <View style={styles.snapStat}>
-                  <Text style={styles.snapValue}>{s.value}</Text>
-                  <Text style={styles.snapLabel}>{s.label}</Text>
+                  <Text style={[styles.snapValue, t.title]}>{s.value}</Text>
+                  <Text style={[styles.snapLabel, t.subtitle]}>{s.label}</Text>
                 </View>
-                {i < SNAPSHOT.length - 1 && <View style={styles.snapDivider} />}
+                {i < SNAPSHOT.length - 1 && <View style={[styles.snapDivider, t.divider]} />}
               </React.Fragment>
             ))}
           </View>
@@ -292,7 +309,7 @@ export default function TodayScreen() {
 
         {/* Check-in button */}
         <TouchableOpacity
-          style={[styles.checkInBtn, checkedIn && styles.checkInBtnDone]}
+          style={[styles.checkInBtn, t.card, checkedIn && [styles.checkInBtnDone, t.checkInDone]]}
           onPress={handleCheckIn}
           activeOpacity={0.85}
           disabled={checkedIn || habits.length === 0}
@@ -311,7 +328,7 @@ export default function TodayScreen() {
           ) : (
             <>
               <Ionicons name="add-circle-outline" size={20} color={Colors.textPrimary} />
-              <Text style={styles.checkInText}>{"Complete Today's Check-In"}</Text>
+              <Text style={[styles.checkInText, t.title]}>{"Complete Today's Check-In"}</Text>
             </>
           )}
         </TouchableOpacity>

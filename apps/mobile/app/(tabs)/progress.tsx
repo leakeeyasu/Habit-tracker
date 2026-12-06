@@ -11,6 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { supabase } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
 
@@ -119,6 +120,7 @@ function buildWeeks(): string[][] {
 }
 
 function Heatmap({ habits, logs }: { habits: Habit[]; logs: HabitLog[] }) {
+  const { colors: Colors } = useTheme();
   const weeks = buildWeeks();
   const today = isoDate(0);
   return (
@@ -146,11 +148,11 @@ function Heatmap({ habits, logs }: { habits: Habit[]; logs: HabitLog[] }) {
         ))}
       </View>
       <View style={hm.legend}>
-        <Text style={hm.legendText}>Less</Text>
+        <Text style={[hm.legendText, { color: Colors.textMuted }]}>Less</Text>
         {[0,1,2,3,4].map(i => (
           <View key={i} style={[hm.legendCell, { backgroundColor: Colors.orange + Math.round(INTENSITY_OPACITY[i] * 255).toString(16).padStart(2,'0') }]} />
         ))}
-        <Text style={hm.legendText}>More</Text>
+        <Text style={[hm.legendText, { color: Colors.textMuted }]}>More</Text>
       </View>
     </View>
   );
@@ -167,11 +169,12 @@ const hm = StyleSheet.create({
 // ─── Stat card ────────────────────────────────────────────────────────────────
 
 function StatCard({ label, value, suffix, icon, color }: { label: string; value: string; suffix: string; icon: string; color: string }) {
+  const { colors: Colors } = useTheme();
   return (
-    <View style={[sc.card, { borderLeftColor: color, borderLeftWidth: 3 }]}>
+    <View style={[sc.card, { borderLeftColor: color, borderLeftWidth: 3 }, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}>
       <Ionicons name={icon as any} size={20} color={color} />
-      <Text style={sc.value}>{value}{suffix ? <Text style={sc.suffix}> {suffix}</Text> : null}</Text>
-      <Text style={sc.label}>{label}</Text>
+      <Text style={[sc.value, { color: Colors.textPrimary }]}>{value}{suffix ? <Text style={[sc.suffix, { color: Colors.textSecondary }]}> {suffix}</Text> : null}</Text>
+      <Text style={[sc.label, { color: Colors.textSecondary }]}>{label}</Text>
     </View>
   );
 }
@@ -197,12 +200,26 @@ const BADGE_META: Record<string, { label: string; icon: string }> = {
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function ProgressScreen() {
+  const { colors: Colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useUser();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    card: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    cardTitle: { color: Colors.textPrimary },
+    levelSub: { color: Colors.textSecondary },
+    xpBg: { backgroundColor: Colors.surfaceAlt },
+    xpHint: { color: Colors.textMuted },
+    badgeLabel: { color: Colors.textSecondary },
+  };
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -239,7 +256,7 @@ export default function ProgressScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
         <View style={styles.center}>
           <ActivityIndicator color={Colors.orange} size="large" />
         </View>
@@ -264,18 +281,18 @@ export default function ProgressScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} tintColor={Colors.orange} />}
       >
-        <Text style={styles.title}>Progress</Text>
-        <Text style={styles.subtitle}>52-week activity overview</Text>
+        <Text style={[styles.title, t.title]}>Progress</Text>
+        <Text style={[styles.subtitle, t.subtitle]}>52-week activity overview</Text>
 
         {/* Heatmap */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Activity Heatmap</Text>
+        <View style={[styles.card, t.card]}>
+          <Text style={[styles.cardTitle, t.cardTitle]}>Activity Heatmap</Text>
           <Heatmap habits={habits} logs={logs} />
         </View>
 
@@ -292,11 +309,11 @@ export default function ProgressScreen() {
         </View>
 
         {/* Level */}
-        <View style={styles.card}>
+        <View style={[styles.card, t.card]}>
           <View style={styles.levelRow}>
             <View>
-              <Text style={styles.cardTitle}>Level {level}</Text>
-              <Text style={styles.levelSub}>
+              <Text style={[styles.cardTitle, t.cardTitle]}>Level {level}</Text>
+              <Text style={[styles.levelSub, t.levelSub]}>
                 {totalXp.toLocaleString()} / {xpNext.toLocaleString()} XP
               </Text>
             </View>
@@ -305,17 +322,17 @@ export default function ProgressScreen() {
               <Text style={styles.levelNum}>{level}</Text>
             </View>
           </View>
-          <View style={styles.xpBg}>
+          <View style={[styles.xpBg, t.xpBg]}>
             <View style={[styles.xpFill, { width: `${xpProgress * 100}%` }]} />
           </View>
-          <Text style={styles.xpHint}>
+          <Text style={[styles.xpHint, t.xpHint]}>
             {(xpNext - totalXp).toLocaleString()} XP to Level {level + 1}
           </Text>
         </View>
 
         {/* Badges */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>
+        <View style={[styles.card, t.card]}>
+          <Text style={[styles.cardTitle, t.cardTitle]}>
             Badges{' '}
             <Text style={{ color: Colors.textMuted, fontWeight: '400', fontSize: Typography.sm }}>
               {earnedBadges.size}/{Object.keys(BADGE_META).length}
@@ -329,7 +346,7 @@ export default function ProgressScreen() {
                   <View style={[styles.badgeIcon, { backgroundColor: earned ? Colors.orange + '22' : Colors.surfaceAlt }]}>
                     <Ionicons name={meta.icon as any} size={22} color={earned ? Colors.orange : Colors.textMuted} />
                   </View>
-                  <Text style={[styles.badgeLabel, !earned && { color: Colors.textMuted }]} numberOfLines={2}>
+                  <Text style={[styles.badgeLabel, t.badgeLabel, !earned && { color: Colors.textMuted }]} numberOfLines={2}>
                     {meta.label}
                   </Text>
                 </View>

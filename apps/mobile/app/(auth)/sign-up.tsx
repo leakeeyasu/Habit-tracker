@@ -16,14 +16,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { signUp } from '../../lib/supabase';
 
 export default function SignUpScreen() {
+  const { colors: Colors } = useTheme();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    inputLabel: { color: Colors.textSecondary },
+    inputWrap: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    input: { color: Colors.textPrimary },
+    primaryBtnText: { color: Colors.white },
+    switchText: { color: Colors.textSecondary },
+    switchAccent: { color: Colors.orange },
+    terms: { color: Colors.textMuted },
+  };
 
   async function handleSignUp() {
     if (!name.trim() || !email.trim() || !password) return;
@@ -52,7 +68,7 @@ export default function SignUpScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -69,17 +85,17 @@ export default function SignUpScreen() {
         >
           <View style={styles.header}>
             <Text style={styles.emoji}>✨</Text>
-            <Text style={styles.title}>Create account</Text>
-            <Text style={styles.subtitle}>Start building better habits today</Text>
+            <Text style={[styles.title, t.title]}>Create account</Text>
+            <Text style={[styles.subtitle, t.subtitle]}>Start building better habits today</Text>
           </View>
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Display Name</Text>
-              <View style={styles.inputWrap}>
+              <Text style={[styles.inputLabel, t.inputLabel]}>Display Name</Text>
+              <View style={[styles.inputWrap, t.inputWrap]}>
                 <Ionicons name="person-outline" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, t.input]}
                   value={name}
                   onChangeText={setName}
                   placeholder="Your name"
@@ -90,11 +106,11 @@ export default function SignUpScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <View style={styles.inputWrap}>
+              <Text style={[styles.inputLabel, t.inputLabel]}>Email</Text>
+              <View style={[styles.inputWrap, t.inputWrap]}>
                 <Ionicons name="mail-outline" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, t.input]}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
@@ -106,11 +122,11 @@ export default function SignUpScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <View style={styles.inputWrap}>
+              <Text style={[styles.inputLabel, t.inputLabel]}>Password</Text>
+              <View style={[styles.inputWrap, t.inputWrap]}>
                 <Ionicons name="lock-closed-outline" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, t.input]}
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Min. 6 characters"
@@ -137,7 +153,7 @@ export default function SignUpScreen() {
           >
             {loading
               ? <ActivityIndicator color={Colors.white} />
-              : <Text style={styles.primaryBtnText}>Create Account</Text>
+              : <Text style={[styles.primaryBtnText, t.primaryBtnText]}>Create Account</Text>
             }
           </TouchableOpacity>
 
@@ -145,13 +161,13 @@ export default function SignUpScreen() {
             style={styles.switchLink}
             onPress={() => router.replace('/(auth)/sign-in')}
           >
-            <Text style={styles.switchText}>
+            <Text style={[styles.switchText, t.switchText]}>
               Already have an account?{' '}
-              <Text style={styles.switchAccent}>Sign in</Text>
+              <Text style={[styles.switchAccent, t.switchAccent]}>Sign in</Text>
             </Text>
           </Pressable>
 
-          <Text style={styles.terms}>
+          <Text style={[styles.terms, t.terms]}>
             By continuing you agree to our Terms of Service and Privacy Policy.
           </Text>
         </ScrollView>

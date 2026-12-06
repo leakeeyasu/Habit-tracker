@@ -17,6 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { supabase, ensureUserProfile } from '../../lib/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -33,11 +34,6 @@ interface Task {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const PRIORITY_COLOR: Record<Priority, string> = {
-  high: Colors.error,
-  medium: Colors.warning,
-  low: Colors.success,
-};
 const PRIORITY_OPTIONS: Priority[] = ['high', 'medium', 'low'];
 const DUE_OPTIONS = ['Today', 'Tomorrow', 'This week'];
 
@@ -70,20 +66,26 @@ function TaskItem({
   onToggle: () => void;
   onDelete: () => void;
 }) {
+  const { colors: Colors } = useTheme();
+  const PRIORITY_COLOR: Record<Priority, string> = {
+    high: Colors.error,
+    medium: Colors.warning,
+    low: Colors.success,
+  };
   return (
-    <View style={[item.wrap, task.done && item.wrapDone]}>
+    <View style={[item.wrap, task.done && item.wrapDone, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}>
       <Pressable onPress={onToggle} style={item.check} hitSlop={10}>
-        <View style={[item.checkBox, task.done && item.checkBoxDone]}>
+        <View style={[item.checkBox, task.done && [item.checkBoxDone, { backgroundColor: Colors.success, borderColor: Colors.success }]]}>
           {task.done && <Ionicons name="checkmark" size={12} color={Colors.white} />}
         </View>
       </Pressable>
       <View style={item.info}>
-        <Text style={[item.title, task.done && item.titleDone]} numberOfLines={2}>{task.title}</Text>
+        <Text style={[item.title, { color: Colors.textPrimary }, task.done && [item.titleDone, { color: Colors.textMuted }]]} numberOfLines={2}>{task.title}</Text>
         <View style={item.meta}>
           {task.due_date && (
             <>
               <Ionicons name="calendar-outline" size={12} color={Colors.textMuted} />
-              <Text style={item.metaText}>{isoToDueLabel(task.due_date)}</Text>
+              <Text style={[item.metaText, { color: Colors.textMuted }]}>{isoToDueLabel(task.due_date)}</Text>
             </>
           )}
           <View style={[item.priorityBadge, { backgroundColor: PRIORITY_COLOR[task.priority] + '22' }]}>
@@ -125,11 +127,30 @@ function AddTaskModal({
   onClose: () => void;
   onAdd: (title: string, priority: Priority, dueDate: string) => Promise<void>;
 }) {
+  const { colors: Colors } = useTheme();
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
   const [dueDate, setDueDate] = useState('Today');
   const [saving, setSaving] = useState(false);
   const insets = useSafeAreaInsets();
+
+  const PRIORITY_COLOR: Record<Priority, string> = {
+    high: Colors.error,
+    medium: Colors.warning,
+    low: Colors.success,
+  };
+
+  const t = {
+    sheet: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    handle: { backgroundColor: Colors.surfaceBorder },
+    headerTitle: { color: Colors.textPrimary },
+    saveBtn: { color: Colors.orange },
+    saveBtnDisabled: { color: Colors.textMuted },
+    fieldLabel: { color: Colors.textSecondary },
+    input: { backgroundColor: Colors.surfaceAlt, color: Colors.textPrimary, borderColor: Colors.surfaceBorder },
+    optionChip: { backgroundColor: Colors.surfaceAlt, borderColor: Colors.surfaceBorder },
+    optionChipText: { color: Colors.textSecondary },
+  };
 
   async function handleAdd() {
     if (!title.trim() || saving) return;
@@ -147,25 +168,25 @@ function AddTaskModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={modal.backdrop} onPress={onClose} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={modal.kav}>
-        <View style={[modal.sheet, { paddingBottom: insets.bottom + Spacing.base }]}>
-          <View style={modal.handle} />
+        <View style={[modal.sheet, t.sheet, { paddingBottom: insets.bottom + Spacing.base }]}>
+          <View style={[modal.handle, t.handle]} />
           <View style={modal.header}>
             <Pressable onPress={onClose} hitSlop={10}>
               <Ionicons name="close" size={22} color={Colors.textSecondary} />
             </Pressable>
-            <Text style={modal.headerTitle}>New Task</Text>
+            <Text style={[modal.headerTitle, t.headerTitle]}>New Task</Text>
             <TouchableOpacity onPress={handleAdd} disabled={!title.trim() || saving}>
               {saving
                 ? <ActivityIndicator color={Colors.orange} size="small" />
-                : <Text style={[modal.saveBtn, !title.trim() && modal.saveBtnDisabled]}>Add</Text>
+                : <Text style={[modal.saveBtn, !title.trim() && [modal.saveBtnDisabled, t.saveBtnDisabled]]}>Add</Text>
               }
             </TouchableOpacity>
           </View>
 
           <View style={modal.field}>
-            <Text style={modal.fieldLabel}>Task</Text>
+            <Text style={[modal.fieldLabel, t.fieldLabel]}>Task</Text>
             <TextInput
-              style={modal.input}
+              style={[modal.input, t.input]}
               value={title}
               onChangeText={setTitle}
               placeholder="What do you need to do?"
@@ -177,15 +198,15 @@ function AddTaskModal({
           </View>
 
           <View style={modal.field}>
-            <Text style={modal.fieldLabel}>Priority</Text>
+            <Text style={[modal.fieldLabel, t.fieldLabel]}>Priority</Text>
             <View style={modal.optionRow}>
               {PRIORITY_OPTIONS.map((p) => (
                 <Pressable
                   key={p}
-                  style={[modal.optionChip, priority === p && { backgroundColor: PRIORITY_COLOR[p] + '22', borderColor: PRIORITY_COLOR[p] + '88' }]}
+                  style={[modal.optionChip, t.optionChip, priority === p && { backgroundColor: PRIORITY_COLOR[p] + '22', borderColor: PRIORITY_COLOR[p] + '88' }]}
                   onPress={() => setPriority(p)}
                 >
-                  <Text style={[modal.optionChipText, priority === p && { color: PRIORITY_COLOR[p], fontWeight: '600' }]}>
+                  <Text style={[modal.optionChipText, t.optionChipText, priority === p && { color: PRIORITY_COLOR[p], fontWeight: '600' }]}>
                     {p.charAt(0).toUpperCase() + p.slice(1)}
                   </Text>
                 </Pressable>
@@ -194,15 +215,15 @@ function AddTaskModal({
           </View>
 
           <View style={modal.field}>
-            <Text style={modal.fieldLabel}>Due</Text>
+            <Text style={[modal.fieldLabel, t.fieldLabel]}>Due</Text>
             <View style={modal.optionRow}>
               {DUE_OPTIONS.map((d) => (
                 <Pressable
                   key={d}
-                  style={[modal.optionChip, dueDate === d && { backgroundColor: Colors.orange + '22', borderColor: Colors.orange + '88' }]}
+                  style={[modal.optionChip, t.optionChip, dueDate === d && { backgroundColor: Colors.orange + '22', borderColor: Colors.orange + '88' }]}
                   onPress={() => setDueDate(d)}
                 >
-                  <Text style={[modal.optionChipText, dueDate === d && { color: Colors.orange, fontWeight: '600' }]}>{d}</Text>
+                  <Text style={[modal.optionChipText, t.optionChipText, dueDate === d && { color: Colors.orange, fontWeight: '600' }]}>{d}</Text>
                 </Pressable>
               ))}
             </View>
@@ -233,16 +254,17 @@ const modal = StyleSheet.create({
 // ─── Empty state ──────────────────────────────────────────────────────────────
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
+  const { colors: Colors } = useTheme();
   return (
     <View style={empty.wrap}>
-      <View style={empty.iconBox}>
+      <View style={[empty.iconBox, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}>
         <Ionicons name="checkbox-outline" size={36} color={Colors.textMuted} />
       </View>
-      <Text style={empty.title}>No tasks yet</Text>
-      <Text style={empty.sub}>Tap the + button to add your first task</Text>
+      <Text style={[empty.title, { color: Colors.textPrimary }]}>No tasks yet</Text>
+      <Text style={[empty.sub, { color: Colors.textSecondary }]}>Tap the + button to add your first task</Text>
       <TouchableOpacity style={empty.btn} onPress={onAdd} activeOpacity={0.85}>
         <Ionicons name="add" size={18} color={Colors.white} />
-        <Text style={empty.btnText}>Add Task</Text>
+        <Text style={[empty.btnText, { color: Colors.white }]}>Add Task</Text>
       </TouchableOpacity>
     </View>
   );
@@ -259,12 +281,20 @@ const empty = StyleSheet.create({
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function TasksScreen() {
+  const { colors: Colors } = useTheme();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const insets = useSafeAreaInsets();
   const today = todayISO();
+
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    sectionLabel: { color: Colors.textMuted },
+  };
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -368,7 +398,7 @@ export default function TasksScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
         <View style={styles.center}>
           <ActivityIndicator color={Colors.orange} size="large" />
         </View>
@@ -377,11 +407,11 @@ export default function TasksScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>Tasks</Text>
-          <Text style={styles.subtitle}>{pending.length} pending · {done.length} done</Text>
+          <Text style={[styles.title, t.title]}>Tasks</Text>
+          <Text style={[styles.subtitle, t.subtitle]}>{pending.length} pending · {done.length} done</Text>
         </View>
         <TouchableOpacity style={styles.addBtn} onPress={() => setShowModal(true)} activeOpacity={0.8}>
           <Ionicons name="add" size={24} color={Colors.white} />
@@ -400,7 +430,7 @@ export default function TasksScreen() {
         >
           {pending.length > 0 && (
             <>
-              <Text style={styles.sectionLabel}>Pending</Text>
+              <Text style={[styles.sectionLabel, t.sectionLabel]}>Pending</Text>
               {pending.map(t => (
                 <TaskItem key={t.id} task={t} onToggle={() => toggleTask(t)} onDelete={() => deleteTask(t.id)} />
               ))}
@@ -408,7 +438,7 @@ export default function TasksScreen() {
           )}
           {done.length > 0 && (
             <>
-              <Text style={[styles.sectionLabel, pending.length > 0 && { marginTop: Spacing.base }]}>Completed</Text>
+              <Text style={[styles.sectionLabel, t.sectionLabel, pending.length > 0 && { marginTop: Spacing.base }]}>Completed</Text>
               {done.map(t => (
                 <TaskItem key={t.id} task={t} onToggle={() => toggleTask(t)} onDelete={() => deleteTask(t.id)} />
               ))}

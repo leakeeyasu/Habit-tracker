@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -38,14 +39,15 @@ function HabitPreviewCard({
   label: string; value: string; unit: string;
   color: string; icon: string; rotate: string;
 }) {
+  const { colors: Colors } = useTheme();
   return (
-    <View style={[card.wrap, { transform: [{ rotate }], borderTopColor: color, borderTopWidth: 2 }]}>
+    <View style={[card.wrap, { transform: [{ rotate }], borderTopColor: color, borderTopWidth: 2 }, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}>
       <View style={[card.iconBox, { backgroundColor: color + '22' }]}>
         <Ionicons name={icon as any} size={18} color={color} />
       </View>
-      <Text style={card.value}>{value}</Text>
-      <Text style={card.unit}>{unit}</Text>
-      <Text style={card.label} numberOfLines={2}>{label}</Text>
+      <Text style={[card.value, { color: Colors.textPrimary }]}>{value}</Text>
+      <Text style={[card.unit, { color: Colors.textSecondary }]}>{unit}</Text>
+      <Text style={[card.label, { color: Colors.textMuted }]} numberOfLines={2}>{label}</Text>
     </View>
   );
 }
@@ -74,10 +76,11 @@ const card = StyleSheet.create({
 });
 
 function AISuggestionChip({ icon, text }: { icon: string; text: string }) {
+  const { colors: Colors } = useTheme();
   return (
-    <View style={chip.wrap}>
+    <View style={[chip.wrap, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}>
       <Ionicons name={icon as any} size={13} color={Colors.orange} />
-      <Text style={chip.text}>{text}</Text>
+      <Text style={[chip.text, { color: Colors.textSecondary }]}>{text}</Text>
     </View>
   );
 }
@@ -95,8 +98,24 @@ const chip = StyleSheet.create({
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function OnboardingScreen() {
+  const { colors: Colors } = useTheme();
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    tryLabel: { color: Colors.textSecondary },
+    heroTitle: { color: Colors.textPrimary },
+    heroAccent: { color: Colors.orange },
+    heroSubtitle: { color: Colors.textSecondary },
+    heroBold: { color: Colors.textPrimary },
+    primaryBtn: { backgroundColor: Colors.orange },
+    primaryBtnText: { color: Colors.white },
+    secondaryBtnText: { color: Colors.textMuted },
+    secondaryBtnAccent: { color: Colors.orange },
+  };
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, t.root]}>
       <SafeAreaView style={styles.safe} edges={['top']}>
 
         {/* Preview cards */}
@@ -112,7 +131,7 @@ export default function OnboardingScreen() {
 
         {/* AI chips */}
         <View style={styles.chipsContainer}>
-          <Text style={styles.tryLabel}>Try Asking</Text>
+          <Text style={[styles.tryLabel, t.tryLabel]}>Try Asking</Text>
           {AI_SUGGESTIONS.map((s) => (
             <AISuggestionChip key={s.text} {...s} />
           ))}
@@ -121,23 +140,23 @@ export default function OnboardingScreen() {
 
       {/* Bottom hero + CTAs */}
       <View style={styles.heroSection}>
-        <Text style={styles.heroTitle}>
+        <Text style={[styles.heroTitle, t.heroTitle]}>
           {'Build Better Habits. Small\nactions. '}
-          <Text style={styles.heroAccent}>Real progress.</Text>
+          <Text style={[styles.heroAccent, t.heroAccent]}>Real progress.</Text>
         </Text>
-        <Text style={styles.heroSubtitle}>
+        <Text style={[styles.heroSubtitle, t.heroSubtitle]}>
           {'Small steps every day. '}
-          <Text style={styles.heroBold}>Big results</Text>
+          <Text style={[styles.heroBold, t.heroBold]}>Big results</Text>
           {' over time.'}
         </Text>
 
         {/* Primary CTA — sign up */}
         <TouchableOpacity
-          style={styles.primaryBtn}
+          style={[styles.primaryBtn, t.primaryBtn]}
           onPress={() => router.push('/(auth)/sign-up')}
           activeOpacity={0.85}
         >
-          <Text style={styles.primaryBtnText}>Start My Journey</Text>
+          <Text style={[styles.primaryBtnText, t.primaryBtnText]}>Start My Journey</Text>
         </TouchableOpacity>
 
         {/* Secondary — sign in */}
@@ -146,9 +165,9 @@ export default function OnboardingScreen() {
           onPress={() => router.push('/(auth)/sign-in')}
           activeOpacity={0.85}
         >
-          <Text style={styles.secondaryBtnText}>
+          <Text style={[styles.secondaryBtnText, t.secondaryBtnText]}>
             Already have an account?{' '}
-            <Text style={styles.secondaryBtnAccent}>Sign in</Text>
+            <Text style={[styles.secondaryBtnAccent, t.secondaryBtnAccent]}>Sign in</Text>
           </Text>
         </TouchableOpacity>
       </View>

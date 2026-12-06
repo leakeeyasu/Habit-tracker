@@ -6,6 +6,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { UserProvider } from '../lib/UserContext';
+import { ThemeProvider } from '../lib/ThemeContext';
 import { Colors } from '../constants/theme';
 
 export default function RootLayout() {
@@ -45,16 +46,18 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <UserProvider>
-        <StatusBar style="light" backgroundColor={Colors.bg} />
-        <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="habit" />
-          <Stack.Screen name="billing" />
-        </Stack>
-      </UserProvider>
+      <ThemeProvider>
+        <UserProvider>
+          <StatusBar style="auto" backgroundColor="transparent" translucent />
+          <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="(auth)" />
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="habit" />
+            <Stack.Screen name="billing" />
+          </Stack>
+        </UserProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

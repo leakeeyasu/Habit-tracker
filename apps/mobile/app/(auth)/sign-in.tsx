@@ -15,13 +15,30 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { signIn } from '../../lib/supabase';
 
 export default function SignInScreen() {
+  const { colors: Colors } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    inputLabel: { color: Colors.textSecondary },
+    inputWrap: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
+    input: { color: Colors.textPrimary },
+    primaryBtnText: { color: Colors.white },
+    dividerLine: { backgroundColor: Colors.surfaceBorder },
+    dividerText: { color: Colors.textMuted },
+    switchText: { color: Colors.textSecondary },
+    switchAccent: { color: Colors.orange },
+  };
 
   async function handleSignIn() {
     if (!email.trim() || !password) return;
@@ -37,7 +54,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView
         style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -49,17 +66,17 @@ export default function SignInScreen() {
         <View style={styles.content}>
           <View style={styles.header}>
             <Text style={styles.emoji}>🔥</Text>
-            <Text style={styles.title}>Welcome back</Text>
-            <Text style={styles.subtitle}>Sign in to continue your streak</Text>
+            <Text style={[styles.title, t.title]}>Welcome back</Text>
+            <Text style={[styles.subtitle, t.subtitle]}>Sign in to continue your streak</Text>
           </View>
 
           <View style={styles.form}>
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <View style={styles.inputWrap}>
+              <Text style={[styles.inputLabel, t.inputLabel]}>Email</Text>
+              <View style={[styles.inputWrap, t.inputWrap]}>
                 <Ionicons name="mail-outline" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, t.input]}
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
@@ -72,11 +89,11 @@ export default function SignInScreen() {
             </View>
 
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <View style={styles.inputWrap}>
+              <Text style={[styles.inputLabel, t.inputLabel]}>Password</Text>
+              <View style={[styles.inputWrap, t.inputWrap]}>
                 <Ionicons name="lock-closed-outline" size={18} color={Colors.textMuted} style={styles.inputIcon} />
                 <TextInput
-                  style={styles.input}
+                  style={[styles.input, t.input]}
                   value={password}
                   onChangeText={setPassword}
                   placeholder="••••••••"
@@ -103,23 +120,23 @@ export default function SignInScreen() {
           >
             {loading
               ? <ActivityIndicator color={Colors.white} />
-              : <Text style={styles.primaryBtnText}>Sign In</Text>
+              : <Text style={[styles.primaryBtnText, t.primaryBtnText]}>Sign In</Text>
             }
           </TouchableOpacity>
 
           <View style={styles.dividerRow}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>or</Text>
-            <View style={styles.dividerLine} />
+            <View style={[styles.dividerLine, t.dividerLine]} />
+            <Text style={[styles.dividerText, t.dividerText]}>or</Text>
+            <View style={[styles.dividerLine, t.dividerLine]} />
           </View>
 
           <Pressable
             style={styles.switchLink}
             onPress={() => router.replace('/(auth)/sign-up')}
           >
-            <Text style={styles.switchText}>
+            <Text style={[styles.switchText, t.switchText]}>
               Don't have an account?{' '}
-              <Text style={styles.switchAccent}>Sign up</Text>
+              <Text style={[styles.switchAccent, t.switchAccent]}>Sign up</Text>
             </Text>
           </Pressable>
         </View>

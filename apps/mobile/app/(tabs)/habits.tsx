@@ -14,6 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { supabase } from '../../lib/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -46,16 +47,20 @@ function HabitRow({
   todayCount: number;
   onPress: () => void;
 }) {
+  const { colors: Colors } = useTheme();
   const done = todayCount >= habit.target_per_day;
 
   return (
-    <Pressable style={({ pressed }) => [row.wrap, pressed && { opacity: 0.75 }]} onPress={onPress}>
+    <Pressable
+      style={({ pressed }) => [row.wrap, pressed && { opacity: 0.75 }, { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder }]}
+      onPress={onPress}
+    >
       <View style={[row.iconBox, { backgroundColor: habit.color + '22' }]}>
         <Ionicons name={habit.icon as any} size={20} color={habit.color} />
       </View>
       <View style={row.info}>
-        <Text style={row.title}>{habit.title}</Text>
-        <Text style={row.meta}>
+        <Text style={[row.title, { color: Colors.textPrimary }]}>{habit.title}</Text>
+        <Text style={[row.meta, { color: Colors.textSecondary }]}>
           {habit.schedule_type === 'daily' ? 'Daily' : 'Specific days'} · target {habit.target_per_day}×
         </Text>
       </View>
@@ -92,6 +97,7 @@ const row = StyleSheet.create({
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function HabitsScreen() {
+  const { colors: Colors } = useTheme();
   const [habits, setHabits] = useState<Habit[]>([]);
   const [todayLogs, setTodayLogs] = useState<HabitLog[]>([]);
   const [plan, setPlan] = useState<'free' | 'pro'>('free');
@@ -100,6 +106,19 @@ export default function HabitsScreen() {
   const insets = useSafeAreaInsets();
 
   const today = new Date().toISOString().slice(0, 10);
+
+  // Theme color overrides layered on top of the static StyleSheet
+  const t = {
+    root: { backgroundColor: Colors.bg },
+    title: { color: Colors.textPrimary },
+    subtitle: { color: Colors.textSecondary },
+    emptyTitle: { color: Colors.textPrimary },
+    emptySub: { color: Colors.textSecondary },
+    limitBanner: { backgroundColor: Colors.orange + '15', borderColor: Colors.orange + '33' },
+    limitText: { color: Colors.textSecondary },
+    limitCta: { color: Colors.orange },
+    addBtnDisabled: { backgroundColor: Colors.textMuted },
+  };
 
   const load = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -150,7 +169,7 @@ export default function HabitsScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
         <View style={styles.center}>
           <ActivityIndicator color={Colors.orange} size="large" />
         </View>
@@ -159,17 +178,17 @@ export default function HabitsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, t.root]} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.title}>My Habits</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, t.title]}>My Habits</Text>
+          <Text style={[styles.subtitle, t.subtitle]}>
             {habits.length} active · {plan === 'pro' ? 'Pro' : 'Free plan'}
           </Text>
         </View>
         <TouchableOpacity
-          style={[styles.addBtn, freeLimit && styles.addBtnDisabled]}
+          style={[styles.addBtn, freeLimit && [styles.addBtnDisabled, t.addBtnDisabled]]}
           onPress={() => {
             if (freeLimit) {
               Alert.alert(
@@ -204,8 +223,8 @@ export default function HabitsScreen() {
         {habits.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="leaf-outline" size={48} color={Colors.textMuted} />
-            <Text style={styles.emptyTitle}>No habits yet</Text>
-            <Text style={styles.emptySub}>Tap + to create your first habit</Text>
+            <Text style={[styles.emptyTitle, t.emptyTitle]}>No habits yet</Text>
+            <Text style={[styles.emptySub, t.emptySub]}>Tap + to create your first habit</Text>
           </View>
         ) : (
           habits.map((h) => (
@@ -220,14 +239,14 @@ export default function HabitsScreen() {
 
         {freeLimit && (
           <TouchableOpacity
-            style={styles.limitBanner}
+            style={[styles.limitBanner, t.limitBanner]}
             onPress={() => router.push('/billing')}
             activeOpacity={0.85}
           >
             <Ionicons name="star-outline" size={16} color={Colors.orange} />
-            <Text style={styles.limitText}>
+            <Text style={[styles.limitText, t.limitText]}>
               3/3 habit slots used.{' '}
-              <Text style={styles.limitCta}>Upgrade to Pro</Text> for unlimited.
+              <Text style={[styles.limitCta, t.limitCta]}>Upgrade to Pro</Text> for unlimited.
             </Text>
           </TouchableOpacity>
         )}

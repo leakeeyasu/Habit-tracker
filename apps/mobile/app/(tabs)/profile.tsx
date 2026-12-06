@@ -16,6 +16,7 @@ import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
 import { signOut } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
+import { useTheme } from '../../lib/ThemeContext';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -127,6 +128,7 @@ const pb = StyleSheet.create({
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, loading } = useUser();
+  const { colors: C, isDark, toggle: toggleTheme } = useTheme();
   const [notifHabits, setNotifHabits] = useState(true);
   const [notifTasks, setNotifTasks] = useState(true);
   const [notifStreak, setNotifStreak] = useState(false);
@@ -148,9 +150,9 @@ export default function ProfileScreen() {
 
   if (loading || !user) {
     return (
-      <SafeAreaView style={styles.root} edges={['top']}>
+      <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator color={Colors.orange} size="large" />
+          <ActivityIndicator color={C.orange} size="large" />
         </View>
       </SafeAreaView>
     );
@@ -159,7 +161,7 @@ export default function ProfileScreen() {
   const plan = user.plan;
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
@@ -296,8 +298,16 @@ export default function ProfileScreen() {
             icon="color-palette-outline"
             iconColor="#8B5CF6"
             label="Theme"
-            value="Dark"
-            onPress={() => {}}
+            value={isDark ? 'Dark' : 'Light'}
+            onPress={toggleTheme}
+            right={
+              <Switch
+                value={isDark}
+                onValueChange={toggleTheme}
+                trackColor={{ false: Colors.surfaceBorder, true: '#8B5CF688' }}
+                thumbColor={isDark ? '#8B5CF6' : Colors.textMuted}
+              />
+            }
           />
           <SettingRow
             icon="grid-outline"

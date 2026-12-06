@@ -1,18 +1,20 @@
 import { Tabs } from 'expo-router';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Radius } from '../../constants/theme';
+import { Radius } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function TabIcon({ name, focused }: { name: IconName; focused: boolean }) {
+  const { colors: C } = useTheme();
   return (
-    <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
+    <View style={[styles.iconWrap, focused && { backgroundColor: C.surfaceBorder }]}>
       <Ionicons
         name={name}
         size={22}
-        color={focused ? Colors.tabActive : Colors.tabInactive}
+        color={focused ? C.tabActive : C.tabInactive}
       />
     </View>
   );
@@ -20,7 +22,7 @@ function TabIcon({ name, focused }: { name: IconName; focused: boolean }) {
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  // Tab bar height = icon + label + bottom safe area inset
+  const { colors: C } = useTheme();
   const TAB_HEIGHT = 56 + insets.bottom;
 
   return (
@@ -28,16 +30,16 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: Colors.surface,
-          borderTopColor: Colors.surfaceBorder,
+          backgroundColor: C.surface,
+          borderTopColor: C.surfaceBorder,
           borderTopWidth: 1,
           height: TAB_HEIGHT,
           paddingBottom: insets.bottom,
           paddingTop: 8,
         },
         tabBarShowLabel: true,
-        tabBarActiveTintColor: Colors.tabActive,
-        tabBarInactiveTintColor: Colors.tabInactive,
+        tabBarActiveTintColor: C.tabActive,
+        tabBarInactiveTintColor: C.tabInactive,
         tabBarLabelStyle: styles.tabLabel,
       }}
     >
@@ -99,8 +101,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: Radius.sm,
-  },
-  iconWrapActive: {
-    backgroundColor: Colors.surfaceBorder,
   },
 });
