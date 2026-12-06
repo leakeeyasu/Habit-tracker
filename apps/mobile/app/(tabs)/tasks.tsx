@@ -17,7 +17,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
-import { supabase } from '../../lib/supabase';
+import { supabase, ensureUserProfile } from '../../lib/supabase';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -303,6 +303,9 @@ export default function TasksScreen() {
   async function addTask(title: string, priority: Priority, dueDateLabel: string) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) throw new Error('Not signed in');
+
+    // Ensure profile row exists before inserting task (fixes FK constraint)
+    await ensureUserProfile(session);
 
     const { error } = await supabase.from('habits').insert({
       user_id: session.user.id,

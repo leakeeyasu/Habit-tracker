@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
 import { supabase } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
@@ -227,9 +228,19 @@ export default function TodayScreen() {
             <Text style={styles.screenTitle}>Insights</Text>
             <Text style={styles.screenSubtitle}>Data-driven recommendations for you</Text>
           </View>
-          <View style={styles.avatar}>
-            <Ionicons name="person" size={20} color={Colors.textSecondary} />
-          </View>
+          <Pressable
+            style={styles.avatar}
+            onPress={() => router.push('/(tabs)/profile')}
+            hitSlop={8}
+          >
+            {user?.displayName ? (
+              <Text style={styles.avatarInitial}>
+                {user.displayName.charAt(0).toUpperCase()}
+              </Text>
+            ) : (
+              <Ionicons name="person" size={18} color={Colors.textSecondary} />
+            )}
+          </Pressable>
         </View>
 
         {/* Streak hero */}
@@ -318,7 +329,14 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, marginRight: Spacing.md },
   screenTitle: { color: Colors.textPrimary, fontSize: Typography['2xl'], fontWeight: '700' },
   screenSubtitle: { color: Colors.textSecondary, fontSize: Typography.sm, marginTop: 2 },
-  avatar: { width: 38, height: 38, borderRadius: Radius.full, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.surfaceBorder },
+  avatar: {
+    width: 38, height: 38, borderRadius: Radius.full,
+    backgroundColor: Colors.orange + '22', alignItems: 'center',
+    justifyContent: 'center', borderWidth: 1.5, borderColor: Colors.orange + '66',
+  },
+  avatarInitial: {
+    color: Colors.orange, fontSize: Typography.base, fontWeight: '700',
+  },
   streakHero: { alignItems: 'center', paddingVertical: Spacing.lg, gap: Spacing.xs, marginBottom: Spacing.base },
   flameCircle: { width: 100, height: 100, borderRadius: Radius.full, backgroundColor: Colors.surface, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm, borderWidth: 1, borderColor: Colors.surfaceBorder },
   streakNumber: { color: Colors.textPrimary, fontSize: Typography['4xl'], fontWeight: '800', lineHeight: 52 },

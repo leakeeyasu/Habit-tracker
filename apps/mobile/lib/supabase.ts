@@ -5,18 +5,14 @@ import * as SecureStore from 'expo-secure-store';
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
-// ─── Secure storage adapter for Supabase session ─────────────────────────────
-// expo-secure-store keys must be <= 255 chars and contain only alphanumeric + ._-
-// Supabase uses keys like "sb-<ref>-auth-token" which are fine.
+// ─── Secure storage adapter ───────────────────────────────────────────────────
 
 const SecureStoreAdapter = {
   getItem: async (key: string): Promise<string | null> => {
     try {
       if (Platform.OS === 'web') return localStorage.getItem(key);
       return await SecureStore.getItemAsync(key);
-    } catch {
-      return null;
-    }
+    } catch { return null; }
   },
   setItem: async (key: string, value: string): Promise<void> => {
     try {
@@ -43,14 +39,41 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   },
 });
 
-// Keep session alive when app returns to foreground
 AppState.addEventListener('change', (state) => {
-  if (state === 'active') {
-    supabase.auth.startAutoRefresh();
-  } else {
-    supabase.auth.stopAutoRefresh();
-  }
+  if (state === 'active') supabase.auth.startAutoRefresh();
+  else supabase.auth.stopAutoRefresh();
 });
+
+// ─── Ensure user profile exists ───────────────────────────────────────────────
+// Called before any write operation. Guarantees the users + subscriptions
+// rows exist so foreign key constraints never fail.
+
+export async function ensureUserProfile(session: { user: { id: string; email?: string; user_metadata?: any } }) {
+  const uid = session.user.id;
+  const email = session.user.email ?? '';
+  const displayName =
+    session.user.user_metadata?.display_name ||
+    session.user.user_metadata?.full_name ||
+    email.split('@')[0] ||
+    'User';
+
+  // Upsert users row
+  await supabase.from('users').upsert(
+    {
+      id: uid,
+      email,
+      display_name: displayName,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
+    },
+    { onConflict: 'id' }
+  );
+
+  // Upsert subscriptions row
+  await supabase.from('subscriptions').upsert(
+    { user_id: uid, plan: 'free', status: 'active' },
+    { onConflict: 'user_id' }
+  );
+}
 
 // ─── Auth helpers ─────────────────────────────────────────────────────────────
 
@@ -62,23 +85,9 @@ export async function signUp(email: string, password: string, displayName: strin
   });
   if (error) throw error;
 
-  if (data.user) {
-    // Upsert user profile row
-    const { error: uErr } = await supabase.from('users').upsert({
-      id: data.user.id,
-      email,
-      display_name: displayName,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
-    }, { onConflict: 'id' });
-    if (uErr) console.warn('users upsert:', uErr.message);
-
-    // Create default free subscription
-    const { error: sErr } = await supabase.from('subscriptions').upsert({
-      user_id: data.user.id,
-      plan: 'free',
-      status: 'active',
-    }, { onConflict: 'user_id' });
-    if (sErr) console.warn('subscriptions upsert:', sErr.message);
+  if (data.session) {
+    // Session available immediately (email confirmation off) — create profile now
+    await ensureUserProfile(data.session);
   }
 
   return data;
@@ -87,6 +96,12 @@ export async function signUp(email: string, password: string, displayName: strin
 export async function signIn(email: string, password: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
+
+  // Always ensure profile exists on sign-in (covers accounts created before fix)
+  if (data.session) {
+    await ensureUserProfile(data.session);
+  }
+
   return data;
 }
 

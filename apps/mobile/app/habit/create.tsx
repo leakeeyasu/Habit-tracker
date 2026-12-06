@@ -3,7 +3,7 @@ import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { Colors } from '../../constants/theme';
 import { HabitFormSheet, HabitFormValues } from '../../components/sheets/HabitFormSheet';
-import { supabase } from '../../lib/supabase';
+import { supabase, ensureUserProfile } from '../../lib/supabase';
 
 export default function CreateHabitModal() {
   const [saving, setSaving] = useState(false);
@@ -14,6 +14,9 @@ export default function CreateHabitModal() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not signed in');
+
+      // Ensure profile row exists before inserting habit (fixes FK constraint)
+      await ensureUserProfile(session);
 
       const { error } = await supabase.from('habits').insert({
         user_id:        session.user.id,

@@ -51,7 +51,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="habits"
         options={{
-          title: 'Health',
+          title: 'Habits',
           tabBarIcon: ({ focused }) => <TabIcon name="heart-outline" focused={focused} />,
         }}
       />
