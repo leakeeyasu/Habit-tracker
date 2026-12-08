@@ -7,12 +7,16 @@ import { router } from 'expo-router';
 import { supabase } from '../lib/supabase';
 import { UserProvider } from '../lib/UserContext';
 import { ThemeProvider } from '../lib/ThemeContext';
+import { setupAndroidChannel } from '../lib/notifications';
 import { Colors } from '../constants/theme';
 
 export default function RootLayout() {
   const [checking, setChecking] = useState(true);
 
   useEffect(() => {
+    // Setup Android notification channel
+    setupAndroidChannel();
+
     // Check existing session on mount
     supabase.auth.getSession().then(({ data }) => {
       setChecking(false);

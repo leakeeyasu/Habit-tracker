@@ -10,5 +10,9 @@
     "web": "npm run --workspace=apps/web dev",
     "lint": "npm run --workspaces lint",
     "typecheck": "npm run --workspaces typecheck"
+  },
+  "dependencies": {
+    "expo-device": "^58.0.5",
+    "expo-notifications": "^58.1.11"
   }
 }

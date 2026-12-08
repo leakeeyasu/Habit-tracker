@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,14 @@ import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/the
 import { signOut } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
 import { useTheme } from '../../lib/ThemeContext';
+import {
+  requestPermission,
+  scheduleStreakReminder,
+  scheduleHabitReminders,
+  scheduleTaskAlerts,
+  cancelAllNotifications,
+} from '../../lib/notifications';
+import { supabase } from '../../lib/supabase';
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -133,6 +141,65 @@ export default function ProfileScreen() {
   const [notifTasks, setNotifTasks] = useState(true);
   const [notifStreak, setNotifStreak] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  // ── Load habit + task data for scheduling ──────────────────────────────────
+  const rescheduleHabits = useCallback(async (enabled: boolean) => {
+    if (!enabled) {
+      // Cancel only habit reminders by rescheduling with empty list
+      await scheduleHabitReminders([]);
+      return;
+    }
+    const granted = await requestPermission();
+    if (!granted) { setNotifHabits(false); return; }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const { data } = await supabase
+      .from('habits')
+      .select('id,title,schedule_type,weekdays,reminder_times')
+      .eq('user_id', session.user.id)
+      .is('archived_at', null)
+      .eq('kind', 'habit');
+    if (data) await scheduleHabitReminders(data as any);
+  }, []);
+
+  const rescheduleTasks = useCallback(async (enabled: boolean) => {
+    if (!enabled) {
+      await scheduleTaskAlerts([]);
+      return;
+    }
+    const granted = await requestPermission();
+    if (!granted) { setNotifTasks(false); return; }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const { data } = await supabase
+      .from('habits')
+      .select('id,title,due_date')
+      .eq('user_id', session.user.id)
+      .is('archived_at', null)
+      .eq('kind', 'task');
+    if (data) await scheduleTaskAlerts(data as any);
+  }, []);
+
+  async function handleStreakToggle(val: boolean) {
+    setNotifStreak(val);
+    if (val) {
+      const granted = await requestPermission();
+      if (!granted) { setNotifStreak(false); return; }
+    }
+    await scheduleStreakReminder(val);
+  }
+
+  async function handleHabitToggle(val: boolean) {
+    setNotifHabits(val);
+    await rescheduleHabits(val);
+  }
+
+  async function handleTaskToggle(val: boolean) {
+    setNotifTasks(val);
+    await rescheduleTasks(val);
+  }
 
   async function handleSignOut() {
     Alert.alert('Sign Out', 'Are you sure?', [
@@ -257,7 +324,7 @@ export default function ProfileScreen() {
             right={
               <Switch
                 value={notifHabits}
-                onValueChange={setNotifHabits}
+                onValueChange={handleHabitToggle}
                 trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
                 thumbColor={notifHabits ? Colors.orange : Colors.textMuted}
               />
@@ -270,7 +337,7 @@ export default function ProfileScreen() {
             right={
               <Switch
                 value={notifTasks}
-                onValueChange={setNotifTasks}
+                onValueChange={handleTaskToggle}
                 trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
                 thumbColor={notifTasks ? Colors.orange : Colors.textMuted}
               />
@@ -283,7 +350,7 @@ export default function ProfileScreen() {
             right={
               <Switch
                 value={notifStreak}
-                onValueChange={setNotifStreak}
+                onValueChange={handleStreakToggle}
                 trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
                 thumbColor={notifStreak ? Colors.orange : Colors.textMuted}
               />

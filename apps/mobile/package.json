@@ -15,6 +15,8 @@
     "@react-native-masked-view/masked-view": "latest",
     "@supabase/supabase-js": "latest",
     "expo-secure-store": "latest",
+    "expo-notifications": "latest",
+    "expo-device": "latest",
     "expo": "latest",
     "expo-blur": "latest",
     "expo-constants": "latest",
