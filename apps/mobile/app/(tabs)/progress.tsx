@@ -20,11 +20,37 @@ import { useUser } from '../../lib/UserContext';
 type BadgeKey = 'first_checkin'|'streak_7'|'streak_30'|'streak_100'|'level_5'|'level_10'|'perfect_week';
 
 function heatmapIntensity(habits: any[], logs: any[], date: string): 0|1|2|3|4 {
-  const scheduled = habits.filter(h => h.scheduleType === 'daily' || (h.weekdays ?? []).includes(new Date(date+'T12:00:00').getDay()));
-  if (scheduled.length === 0) return 0;
-  const done = scheduled.filter(h => logs.filter(l => l.habitId === h.id && l.localDate === date).reduce((s:number, l:any) => s + l.count, 0) >= h.targetPerDay).length;
+  // Only count 'habit' kind, not tasks
+  const habitOnly = habits.filter(h => h.kind === 'habit' || !h.kind);
+  const scheduled = habitOnly.filter(h =>
+    h.scheduleType === 'daily' ||
+    (h.weekdays ?? []).includes(new Date(date + 'T12:00:00').getDay())
+  );
+
+  // If no habits scheduled that day, check if there are any logs (fallback)
+  if (scheduled.length === 0) {
+    const anyLogs = logs.filter((l: any) => l.localDate === date);
+    if (anyLogs.length === 0) return 0;
+    return 2; // has logs but no scheduled habit — still show some activity
+  }
+
+  const done = scheduled.filter(h =>
+    logs
+      .filter((l: any) => l.habitId === h.id && l.localDate === date)
+      .reduce((s: number, l: any) => s + l.count, 0) >= h.targetPerDay
+  ).length;
+
   const r = done / scheduled.length;
-  if (r === 0) return 0; if (r < 0.25) return 1; if (r < 0.5) return 2; if (r < 1) return 3; return 4;
+  if (r === 0) {
+    // Check if there are ANY logs for this date (partial check-in)
+    const anyLogs = logs.filter((l: any) => l.localDate === date);
+    if (anyLogs.length > 0) return 1;
+    return 0;
+  }
+  if (r < 0.25) return 1;
+  if (r < 0.5) return 2;
+  if (r < 1) return 3;
+  return 4;
 }
 
 function computeEarnedBadges(habits: any[], logs: any[], today: string, totalXp: number): Set<BadgeKey> {
@@ -97,7 +123,7 @@ function computeCurrentStreak(habits: Habit[], logs: HabitLog[]): number {
 
 // ─── Heatmap ──────────────────────────────────────────────────────────────────
 
-const INTENSITY_OPACITY = [0.05, 0.2, 0.45, 0.7, 1.0];
+const INTENSITY_OPACITY = [0.05, 0.3, 0.55, 0.75, 1.0];
 const CELL = Math.floor((SW - Spacing.base * 2 - 2) / 54);
 const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 
@@ -131,16 +157,13 @@ function Heatmap({ habits, logs }: { habits: Habit[]; logs: HabitLog[] }) {
             {week.map((date) => {
               const isFuture = date > today;
               const intensity = isFuture ? 0 : heatmapIntensity(habits, logs, date);
+              const bgColor = isFuture || intensity === 0
+                ? Colors.surfaceBorder
+                : Colors.orange + Math.round(INTENSITY_OPACITY[intensity] * 255).toString(16).padStart(2, '0');
               return (
                 <View
                   key={date}
-                  style={[
-                    hm.cell,
-                    { backgroundColor: isFuture
-                      ? Colors.surfaceBorder
-                      : Colors.orange + Math.round(INTENSITY_OPACITY[intensity] * 255).toString(16).padStart(2,'0')
-                    },
-                  ]}
+                  style={[hm.cell, { backgroundColor: bgColor }]}
                 />
               );
             })}
