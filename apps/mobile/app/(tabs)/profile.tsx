@@ -9,12 +9,16 @@ import {
   Switch,
   Alert,
   ActivityIndicator,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
-import { signOut } from '../../lib/supabase';
+import { signOut, supabase } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
 import { useTheme } from '../../lib/ThemeContext';
 import {
@@ -22,163 +26,362 @@ import {
   scheduleStreakReminder,
   scheduleHabitReminders,
   scheduleTaskAlerts,
-  cancelAllNotifications,
 } from '../../lib/notifications';
-import { supabase } from '../../lib/supabase';
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
+// ─── Timezone list ────────────────────────────────────────────────────────────
+
+const TIMEZONES = [
+  'UTC', 'UTC+1', 'UTC+2', 'UTC+3', 'UTC+3:30', 'UTC+4', 'UTC+4:30',
+  'UTC+5', 'UTC+5:30', 'UTC+5:45', 'UTC+6', 'UTC+6:30', 'UTC+7',
+  'UTC+8', 'UTC+9', 'UTC+9:30', 'UTC+10', 'UTC+11', 'UTC+12',
+  'UTC-1', 'UTC-2', 'UTC-3', 'UTC-4', 'UTC-5', 'UTC-6', 'UTC-7',
+  'UTC-8', 'UTC-9', 'UTC-10', 'UTC-11', 'UTC-12',
+];
+
+// ─── Avatar colors ────────────────────────────────────────────────────────────
+
+const AVATAR_COLORS = [
+  '#F97316', '#3B82F6', '#8B5CF6', '#22C55E',
+  '#EF4444', '#F59E0B', '#06B6D4', '#EC4899',
+];
+
+// ─── Edit Profile Modal ───────────────────────────────────────────────────────
+
+function EditProfileModal({
+  visible,
+  onClose,
+  initialName,
+  initialTimezone,
+  initialAvatarColor,
+  onSaved,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  initialName: string;
+  initialTimezone: string;
+  initialAvatarColor: string;
+  onSaved: (name: string, timezone: string, avatarColor: string) => void;
+}) {
+  const { colors: C } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [name, setName] = useState(initialName);
+  const [timezone, setTimezone] = useState(initialTimezone);
+  const [avatarColor, setAvatarColor] = useState(initialAvatarColor);
+  const [saving, setSaving] = useState(false);
+  const [showTzPicker, setShowTzPicker] = useState(false);
+
+  // Reset when modal opens
+  useEffect(() => {
+    if (visible) {
+      setName(initialName);
+      setTimezone(initialTimezone);
+      setAvatarColor(initialAvatarColor);
+    }
+  }, [visible, initialName, initialTimezone, initialAvatarColor]);
+
+  async function handleSave() {
+    if (!name.trim()) {
+      Alert.alert('Name required', 'Please enter a display name.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+
+      const { error } = await supabase.from('users').update({
+        display_name: name.trim(),
+        timezone,
+        avatar_url: avatarColor, // store chosen color as avatar_url for now
+        updated_at: new Date().toISOString(),
+      }).eq('id', session.user.id);
+
+      if (error) throw error;
+
+      onSaved(name.trim(), timezone, avatarColor);
+      onClose();
+    } catch (e: any) {
+      Alert.alert('Error', e.message ?? 'Failed to save profile.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={em.backdrop} onPress={onClose} />
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={em.kav}
+      >
+        <View style={[em.sheet, { backgroundColor: C.surface, paddingBottom: insets.bottom + Spacing.base }]}>
+          {/* Handle */}
+          <View style={[em.handle, { backgroundColor: C.surfaceBorder }]} />
+
+          {/* Header */}
+          <View style={em.header}>
+            <Pressable onPress={onClose} hitSlop={12}>
+              <Ionicons name="close" size={22} color={C.textSecondary} />
+            </Pressable>
+            <Text style={[em.title, { color: C.textPrimary }]}>Edit Profile</Text>
+            <TouchableOpacity onPress={handleSave} disabled={saving || !name.trim()}>
+              {saving
+                ? <ActivityIndicator color={C.orange} size="small" />
+                : <Text style={[em.saveBtn, !name.trim() && { color: C.textMuted }]}>Save</Text>
+              }
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView
+            contentContainerStyle={em.content}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Avatar preview */}
+            <View style={em.avatarSection}>
+              <View style={[em.avatarPreview, { backgroundColor: avatarColor, shadowColor: avatarColor }]}>
+                <Text style={em.avatarInitial}>
+                  {name.trim().charAt(0).toUpperCase() || '?'}
+                </Text>
+              </View>
+              <Text style={[em.avatarHint, { color: C.textMuted }]}>Choose a color</Text>
+              <View style={em.colorRow}>
+                {AVATAR_COLORS.map((color) => (
+                  <Pressable
+                    key={color}
+                    style={[
+                      em.colorSwatch,
+                      { backgroundColor: color },
+                      avatarColor === color && em.colorSwatchSelected,
+                    ]}
+                    onPress={() => setAvatarColor(color)}
+                  >
+                    {avatarColor === color && (
+                      <Ionicons name="checkmark" size={14} color="#fff" />
+                    )}
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            {/* Display name */}
+            <View style={em.field}>
+              <Text style={[em.fieldLabel, { color: C.textSecondary }]}>Display Name</Text>
+              <View style={[em.inputWrap, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}>
+                <Ionicons name="person-outline" size={18} color={C.textMuted} style={{ marginRight: Spacing.sm }} />
+                <TextInput
+                  style={[em.input, { color: C.textPrimary }]}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Your name"
+                  placeholderTextColor={C.textMuted}
+                  autoCapitalize="words"
+                  maxLength={50}
+                  autoFocus
+                />
+                {name.length > 0 && (
+                  <Pressable onPress={() => setName('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color={C.textMuted} />
+                  </Pressable>
+                )}
+              </View>
+              <Text style={[em.charCount, { color: C.textMuted }]}>{name.length}/50</Text>
+            </View>
+
+            {/* Timezone */}
+            <View style={em.field}>
+              <Text style={[em.fieldLabel, { color: C.textSecondary }]}>Timezone</Text>
+              <Pressable
+                style={[em.inputWrap, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}
+                onPress={() => setShowTzPicker(!showTzPicker)}
+              >
+                <Ionicons name="time-outline" size={18} color={C.textMuted} style={{ marginRight: Spacing.sm }} />
+                <Text style={[em.tzValue, { color: C.textPrimary }]}>{timezone}</Text>
+                <Ionicons name={showTzPicker ? 'chevron-up' : 'chevron-down'} size={16} color={C.textMuted} />
+              </Pressable>
+
+              {showTzPicker && (
+                <View style={[em.tzList, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}>
+                  <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                    {TIMEZONES.map((tz) => (
+                      <Pressable
+                        key={tz}
+                        style={[
+                          em.tzItem,
+                          { borderBottomColor: C.surfaceBorder },
+                          timezone === tz && { backgroundColor: C.orange + '18' },
+                        ]}
+                        onPress={() => { setTimezone(tz); setShowTzPicker(false); }}
+                      >
+                        <Text style={[em.tzItemText, { color: timezone === tz ? C.orange : C.textSecondary }]}>
+                          {tz}
+                        </Text>
+                        {timezone === tz && (
+                          <Ionicons name="checkmark" size={16} color={C.orange} />
+                        )}
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const em = StyleSheet.create({
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.6)' },
+  kav: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    borderTopLeftRadius: Radius.xl, borderTopRightRadius: Radius.xl,
+    paddingHorizontal: Spacing.base, paddingTop: Spacing.sm,
+    borderTopWidth: 1, borderColor: Colors.surfaceBorder,
+  },
+  handle: { width: 40, height: 4, borderRadius: Radius.full, alignSelf: 'center', marginBottom: Spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.base },
+  title: { fontSize: Typography.base, fontWeight: '700' },
+  saveBtn: { color: Colors.orange, fontSize: Typography.base, fontWeight: '700' },
+  content: { gap: Spacing.lg, paddingBottom: Spacing.base },
+
+  // Avatar
+  avatarSection: { alignItems: 'center', gap: Spacing.sm },
+  avatarPreview: {
+    width: 72, height: 72, borderRadius: Radius.full,
+    alignItems: 'center', justifyContent: 'center',
+    shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.5, shadowRadius: 16, elevation: 8,
+  },
+  avatarInitial: { color: '#fff', fontSize: 32, fontWeight: '800' },
+  avatarHint: { fontSize: Typography.xs },
+  colorRow: { flexDirection: 'row', gap: Spacing.md, flexWrap: 'wrap', justifyContent: 'center' },
+  colorSwatch: {
+    width: 32, height: 32, borderRadius: Radius.full,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  colorSwatchSelected: { borderWidth: 2.5, borderColor: '#fff' },
+
+  // Fields
+  field: { gap: Spacing.sm },
+  fieldLabel: { fontSize: Typography.sm, fontWeight: '600' },
+  inputWrap: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: Radius.md, paddingHorizontal: Spacing.md,
+    height: 48, borderWidth: 1,
+  },
+  input: { flex: 1, fontSize: Typography.base },
+  charCount: { fontSize: Typography.xs, textAlign: 'right' },
+
+  // Timezone
+  tzValue: { flex: 1, fontSize: Typography.base },
+  tzList: {
+    borderRadius: Radius.md, borderWidth: 1,
+    marginTop: Spacing.xs, overflow: 'hidden',
+  },
+  tzItem: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  tzItemText: { fontSize: Typography.sm },
+});
+
+// ─── Helper components ────────────────────────────────────────────────────────
 
 function SectionHeader({ title }: { title: string }) {
-  return <Text style={sh.label}>{title}</Text>;
+  const { colors: C } = useTheme();
+  return (
+    <Text style={[sh.label, { color: C.textMuted }]}>{title}</Text>
+  );
 }
 const sh = StyleSheet.create({
   label: {
-    color: Colors.textMuted,
-    fontSize: Typography.xs,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: Spacing.xs,
-    marginTop: Spacing.base,
+    fontSize: Typography.xs, fontWeight: '600',
+    textTransform: 'uppercase', letterSpacing: 0.8,
+    marginBottom: Spacing.xs, marginTop: Spacing.base,
   },
 });
 
 function SettingRow({
-  icon,
-  iconColor,
-  label,
-  value,
-  onPress,
-  right,
+  icon, iconColor, label, value, onPress, right,
 }: {
-  icon: string;
-  iconColor: string;
-  label: string;
-  value?: string;
-  onPress?: () => void;
-  right?: React.ReactNode;
+  icon: string; iconColor: string; label: string;
+  value?: string; onPress?: () => void; right?: React.ReactNode;
 }) {
+  const { colors: C } = useTheme();
   return (
     <Pressable
-      style={({ pressed }) => [sr.wrap, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [sr.wrap, { backgroundColor: C.surface, borderColor: C.surfaceBorder }, pressed && { opacity: 0.7 }]}
       onPress={onPress}
     >
       <View style={[sr.iconBox, { backgroundColor: iconColor + '22' }]}>
         <Ionicons name={icon as any} size={18} color={iconColor} />
       </View>
-      <Text style={sr.label}>{label}</Text>
+      <Text style={[sr.label, { color: C.textPrimary }]}>{label}</Text>
       <View style={sr.right}>
-        {value ? <Text style={sr.value}>{value}</Text> : null}
-        {right ?? (
-          onPress ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} /> : null
-        )}
+        {value ? <Text style={[sr.value, { color: C.textSecondary }]}>{value}</Text> : null}
+        {right ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={C.textMuted} /> : null)}
       </View>
     </Pressable>
   );
 }
-
 const sr = StyleSheet.create({
-  wrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-    gap: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  iconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  label: { flex: 1, color: Colors.textPrimary, fontSize: Typography.base },
+  wrap: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, padding: Spacing.md, gap: Spacing.md, borderWidth: 1 },
+  iconBox: { width: 36, height: 36, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
+  label: { flex: 1, fontSize: Typography.base },
   right: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  value: { color: Colors.textSecondary, fontSize: Typography.sm },
+  value: { fontSize: Typography.sm },
 });
 
-// ─── Plan badge ───────────────────────────────────────────────────────────────
-
 function PlanBadge({ plan }: { plan: 'free' | 'pro' }) {
+  const { colors: C } = useTheme();
   const isPro = plan === 'pro';
   return (
-    <View style={[pb.badge, isPro && pb.badgePro]}>
-      {isPro && <Ionicons name="star" size={11} color={Colors.orange} />}
-      <Text style={[pb.text, isPro && pb.textPro]}>{isPro ? 'Pro' : 'Free'}</Text>
+    <View style={[pb.badge, { backgroundColor: isPro ? C.orange + '22' : C.surfaceAlt, borderColor: isPro ? C.orange + '55' : C.surfaceBorder }]}>
+      {isPro && <Ionicons name="star" size={11} color={C.orange} />}
+      <Text style={[pb.text, { color: isPro ? C.orange : C.textSecondary }]}>{isPro ? 'Pro' : 'Free'}</Text>
     </View>
   );
 }
 const pb = StyleSheet.create({
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  badgePro: {
-    backgroundColor: Colors.orange + '22',
-    borderColor: Colors.orange + '55',
-  },
-  text: { color: Colors.textSecondary, fontSize: Typography.xs, fontWeight: '600' },
-  textPro: { color: Colors.orange },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.full, borderWidth: 1 },
+  text: { fontSize: Typography.xs, fontWeight: '600' },
 });
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
-  const { user, loading } = useUser();
+  const { user, loading, refresh } = useUser();
   const { colors: C, isDark, toggle: toggleTheme } = useTheme();
   const [notifHabits, setNotifHabits] = useState(true);
   const [notifTasks, setNotifTasks] = useState(true);
   const [notifStreak, setNotifStreak] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
 
-  // ── Load habit + task data for scheduling ──────────────────────────────────
+  // ── Notification handlers ──────────────────────────────────────────────────
+
   const rescheduleHabits = useCallback(async (enabled: boolean) => {
-    if (!enabled) {
-      // Cancel only habit reminders by rescheduling with empty list
-      await scheduleHabitReminders([]);
-      return;
-    }
+    if (!enabled) { await scheduleHabitReminders([]); return; }
     const granted = await requestPermission();
     if (!granted) { setNotifHabits(false); return; }
-
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-    const { data } = await supabase
-      .from('habits')
-      .select('id,title,schedule_type,weekdays,reminder_times')
-      .eq('user_id', session.user.id)
-      .is('archived_at', null)
-      .eq('kind', 'habit');
+    const { data } = await supabase.from('habits').select('id,title,schedule_type,weekdays,reminder_times')
+      .eq('user_id', session.user.id).is('archived_at', null).eq('kind', 'habit');
     if (data) await scheduleHabitReminders(data as any);
   }, []);
 
   const rescheduleTasks = useCallback(async (enabled: boolean) => {
-    if (!enabled) {
-      await scheduleTaskAlerts([]);
-      return;
-    }
+    if (!enabled) { await scheduleTaskAlerts([]); return; }
     const granted = await requestPermission();
     if (!granted) { setNotifTasks(false); return; }
-
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-    const { data } = await supabase
-      .from('habits')
-      .select('id,title,due_date')
-      .eq('user_id', session.user.id)
-      .is('archived_at', null)
-      .eq('kind', 'task');
+    const { data } = await supabase.from('habits').select('id,title,due_date')
+      .eq('user_id', session.user.id).is('archived_at', null).eq('kind', 'task');
     if (data) await scheduleTaskAlerts(data as any);
   }, []);
 
@@ -191,22 +394,11 @@ export default function ProfileScreen() {
     await scheduleStreakReminder(val);
   }
 
-  async function handleHabitToggle(val: boolean) {
-    setNotifHabits(val);
-    await rescheduleHabits(val);
-  }
-
-  async function handleTaskToggle(val: boolean) {
-    setNotifTasks(val);
-    await rescheduleTasks(val);
-  }
-
   async function handleSignOut() {
     Alert.alert('Sign Out', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Sign Out',
-        style: 'destructive',
+        text: 'Sign Out', style: 'destructive',
         onPress: async () => {
           setSigningOut(true);
           try { await signOut(); } finally { setSigningOut(false); }
@@ -218,7 +410,7 @@ export default function ProfileScreen() {
   if (loading || !user) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={styles.center}>
           <ActivityIndicator color={C.orange} size="large" />
         </View>
       </SafeAreaView>
@@ -226,6 +418,8 @@ export default function ProfileScreen() {
   }
 
   const plan = user.plan;
+  // Use avatarUrl as color if it's a hex color
+  const avatarColor = user.avatarUrl?.startsWith('#') ? user.avatarUrl : C.orange;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
@@ -233,137 +427,140 @@ export default function ProfileScreen() {
         contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 24 }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Avatar + name */}
+        {/* ── Avatar + name ── */}
         <View style={styles.hero}>
-          <View style={styles.avatarRing}>
-            <View style={styles.avatar}>
-              <Ionicons name="person" size={36} color={Colors.textSecondary} />
+          <Pressable onPress={() => setShowEditModal(true)} style={styles.avatarWrap}>
+            <View style={[styles.avatarRing, { borderColor: avatarColor + '88' }]}>
+              <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
+                <Text style={styles.avatarInitial}>
+                  {user.displayName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
             </View>
-          </View>
+            <View style={[styles.editBadge, { backgroundColor: C.surface, borderColor: C.surfaceBorder }]}>
+              <Ionicons name="pencil" size={10} color={C.textSecondary} />
+            </View>
+          </Pressable>
+
           <View style={styles.heroName}>
-            <Text style={styles.name}>{user.displayName}</Text>
-            <Text style={styles.email}>{user.email}</Text>
+            <Text style={[styles.name, { color: C.textPrimary }]}>{user.displayName}</Text>
+            <Text style={[styles.email, { color: C.textSecondary }]}>{user.email}</Text>
+            <Text style={[styles.timezone, { color: C.textMuted }]}>{user.timezone}</Text>
           </View>
           <PlanBadge plan={plan} />
         </View>
 
-        {/* Level card */}
-        <View style={styles.levelCard}>
+        {/* ── Level card ── */}
+        <View style={[styles.levelCard, { backgroundColor: C.surface, borderColor: C.surfaceBorder }]}>
           <View style={styles.levelRow}>
-            <View style={styles.levelIcon}>
+            <View style={[styles.levelIcon, { backgroundColor: '#8B5CF622' }]}>
               <Ionicons name="star" size={22} color="#8B5CF6" />
             </View>
             <View style={styles.levelInfo}>
-              <Text style={styles.levelTitle}>Level {user.level}</Text>
-              <Text style={styles.levelSub}>
+              <Text style={[styles.levelTitle, { color: C.textPrimary }]}>Level {user.level}</Text>
+              <Text style={[styles.levelSub, { color: C.textSecondary }]}>
                 {user.totalXp.toLocaleString()} / {user.xpForNextLevel.toLocaleString()} XP
               </Text>
             </View>
             <Text style={styles.levelNum}>{user.level}</Text>
           </View>
-          <View style={styles.xpBg}>
+          <View style={[styles.xpBg, { backgroundColor: C.surfaceAlt }]}>
             <View style={[styles.xpFill, { width: `${user.xpProgress * 100}%` }]} />
           </View>
-          <Text style={styles.xpHint}>
+          <Text style={[styles.xpHint, { color: C.textMuted }]}>
             {(user.xpForNextLevel - user.totalXp).toLocaleString()} XP to Level {user.level + 1}
           </Text>
         </View>
 
-        {/* Upgrade banner (free only) */}
+        {/* ── Upgrade banner ── */}
         {plan === 'free' && (
           <TouchableOpacity
-            style={styles.upgradeBanner}
+            style={[styles.upgradeBanner, { backgroundColor: C.orange + '15', borderColor: C.orange + '44' }]}
             onPress={() => router.push('/billing')}
             activeOpacity={0.85}
           >
             <View style={styles.upgradeLeft}>
-              <Ionicons name="star" size={20} color={Colors.orange} />
+              <Ionicons name="star" size={20} color={C.orange} />
               <View>
-                <Text style={styles.upgradeTitle}>Upgrade to Pro</Text>
-                <Text style={styles.upgradeSub}>
+                <Text style={[styles.upgradeTitle, { color: C.orange }]}>Upgrade to Pro</Text>
+                <Text style={[styles.upgradeSub, { color: C.textSecondary }]}>
                   Unlimited habits · custom palettes · Pro badge
                 </Text>
               </View>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.orange} />
+            <Ionicons name="chevron-forward" size={18} color={C.orange} />
           </TouchableOpacity>
         )}
 
-        {/* Account */}
+        {/* ── Account ── */}
         <SectionHeader title="Account" />
         <View style={styles.section}>
           <SettingRow
-            icon="person-outline"
-            iconColor="#6366F1"
+            icon="person-outline" iconColor="#6366F1"
             label="Edit Profile"
-            onPress={() => {}}
+            value={user.displayName}
+            onPress={() => setShowEditModal(true)}
           />
           <SettingRow
-            icon="shield-checkmark-outline"
-            iconColor="#22C55E"
+            icon="shield-checkmark-outline" iconColor="#22C55E"
             label="Plan"
             value={plan === 'pro' ? 'Pro' : 'Free'}
             onPress={() => router.push('/billing')}
           />
           <SettingRow
-            icon="time-outline"
-            iconColor="#3B82F6"
+            icon="time-outline" iconColor="#3B82F6"
             label="Timezone"
-            value="UTC+5:30"
-            onPress={() => {}}
+            value={user.timezone}
+            onPress={() => setShowEditModal(true)}
           />
         </View>
 
-        {/* Notifications */}
+        {/* ── Notifications ── */}
         <SectionHeader title="Notifications" />
         <View style={styles.section}>
           <SettingRow
-            icon="notifications-outline"
-            iconColor={Colors.orange}
+            icon="notifications-outline" iconColor={C.orange}
             label="Habit Reminders"
             right={
               <Switch
                 value={notifHabits}
-                onValueChange={handleHabitToggle}
-                trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
-                thumbColor={notifHabits ? Colors.orange : Colors.textMuted}
+                onValueChange={(v) => { setNotifHabits(v); rescheduleHabits(v); }}
+                trackColor={{ false: C.surfaceBorder, true: C.orange + '88' }}
+                thumbColor={notifHabits ? C.orange : C.textMuted}
               />
             }
           />
           <SettingRow
-            icon="checkbox-outline"
-            iconColor="#F59E0B"
+            icon="checkbox-outline" iconColor="#F59E0B"
             label="Task Due Alerts"
             right={
               <Switch
                 value={notifTasks}
-                onValueChange={handleTaskToggle}
-                trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
-                thumbColor={notifTasks ? Colors.orange : Colors.textMuted}
+                onValueChange={(v) => { setNotifTasks(v); rescheduleTasks(v); }}
+                trackColor={{ false: C.surfaceBorder, true: C.orange + '88' }}
+                thumbColor={notifTasks ? C.orange : C.textMuted}
               />
             }
           />
           <SettingRow
-            icon="flame-outline"
-            iconColor="#EF4444"
+            icon="flame-outline" iconColor="#EF4444"
             label="Streak Reminders"
             right={
               <Switch
                 value={notifStreak}
                 onValueChange={handleStreakToggle}
-                trackColor={{ false: Colors.surfaceBorder, true: Colors.orange + '88' }}
-                thumbColor={notifStreak ? Colors.orange : Colors.textMuted}
+                trackColor={{ false: C.surfaceBorder, true: C.orange + '88' }}
+                thumbColor={notifStreak ? C.orange : C.textMuted}
               />
             }
           />
         </View>
 
-        {/* Appearance */}
+        {/* ── Appearance ── */}
         <SectionHeader title="Appearance" />
         <View style={styles.section}>
           <SettingRow
-            icon="color-palette-outline"
-            iconColor="#8B5CF6"
+            icon="color-palette-outline" iconColor="#8B5CF6"
             label="Theme"
             value={isDark ? 'Dark' : 'Light'}
             onPress={toggleTheme}
@@ -371,37 +568,23 @@ export default function ProfileScreen() {
               <Switch
                 value={isDark}
                 onValueChange={toggleTheme}
-                trackColor={{ false: Colors.surfaceBorder, true: '#8B5CF688' }}
-                thumbColor={isDark ? '#8B5CF6' : Colors.textMuted}
+                trackColor={{ false: C.surfaceBorder, true: '#8B5CF688' }}
+                thumbColor={isDark ? '#8B5CF6' : C.textMuted}
               />
             }
           />
-          <SettingRow
-            icon="grid-outline"
-            iconColor="#06B6D4"
-            label="Heatmap Palette"
-            value={plan === 'pro' ? 'Custom' : 'Default (Pro)'}
-            onPress={() => plan === 'pro' ? {} : router.push('/billing')}
-          />
         </View>
 
-        {/* Data */}
+        {/* ── Data ── */}
         <SectionHeader title="Data" />
         <View style={styles.section}>
           <SettingRow
-            icon="download-outline"
-            iconColor="#10B981"
-            label="Export Data"
-            onPress={() => {}}
-          />
-          <SettingRow
-            icon="trash-outline"
-            iconColor={Colors.error}
+            icon="trash-outline" iconColor={C.error}
             label="Delete Account"
             onPress={() =>
               Alert.alert(
                 'Delete Account',
-                'This permanently deletes all your data. Are you sure?',
+                'This permanently deletes all your data and cannot be undone.',
                 [
                   { text: 'Cancel', style: 'cancel' },
                   { text: 'Delete', style: 'destructive', onPress: () => {} },
@@ -411,129 +594,83 @@ export default function ProfileScreen() {
           />
         </View>
 
-        {/* Sign out */}
+        {/* ── Sign out ── */}
         <TouchableOpacity
-          style={styles.signOutBtn}
+          style={[styles.signOutBtn, { backgroundColor: C.error + '15', borderColor: C.error + '33' }]}
           onPress={handleSignOut}
           activeOpacity={0.85}
           disabled={signingOut}
         >
-          <Ionicons name="log-out-outline" size={18} color={Colors.error} />
-          <Text style={styles.signOutText}>{signingOut ? 'Signing out…' : 'Sign Out'}</Text>
+          <Ionicons name="log-out-outline" size={18} color={C.error} />
+          <Text style={[styles.signOutText, { color: C.error }]}>
+            {signingOut ? 'Signing out…' : 'Sign Out'}
+          </Text>
         </TouchableOpacity>
 
-        <Text style={styles.version}>HabitTracker v1.0.0</Text>
-        <View style={{ height: Spacing['3xl'] }} />
+        <Text style={[styles.version, { color: C.textMuted }]}>HabitTracker v1.0.0</Text>
       </ScrollView>
+
+      {/* ── Edit Profile Modal ── */}
+      <EditProfileModal
+        visible={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        initialName={user.displayName}
+        initialTimezone={user.timezone}
+        initialAvatarColor={avatarColor}
+        onSaved={async (name, timezone, color) => {
+          // Refresh user context so name/timezone update everywhere
+          await refresh();
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg },
+  root: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm },
 
   // Hero
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-    marginBottom: Spacing.base,
+  hero: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, marginBottom: Spacing.base },
+  avatarWrap: { position: 'relative' },
+  avatarRing: { width: 68, height: 68, borderRadius: Radius.full, padding: 3, borderWidth: 2.5 },
+  avatar: { flex: 1, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
+  avatarInitial: { color: '#fff', fontSize: 26, fontWeight: '800' },
+  editBadge: {
+    position: 'absolute', bottom: 0, right: 0,
+    width: 20, height: 20, borderRadius: 10,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1,
   },
-  avatarRing: {
-    width: 68,
-    height: 68,
-    borderRadius: Radius.full,
-    padding: 3,
-    borderWidth: 2,
-    borderColor: Colors.orange + '66',
-  },
-  avatar: {
-    flex: 1,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heroName: { flex: 1 },
-  name: { color: Colors.textPrimary, fontSize: Typography.md, fontWeight: '700' },
-  email: { color: Colors.textSecondary, fontSize: Typography.xs, marginTop: 2 },
+  heroName: { flex: 1, gap: 2 },
+  name: { fontSize: Typography.md, fontWeight: '700' },
+  email: { fontSize: Typography.xs },
+  timezone: { fontSize: Typography.xs },
 
   // Level card
-  levelCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    gap: Spacing.sm,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-    marginBottom: Spacing.sm,
-    ...Shadow.card,
-  },
+  levelCard: { borderRadius: Radius.xl, padding: Spacing.base, gap: Spacing.sm, borderWidth: 1, marginBottom: Spacing.sm, ...Shadow.card },
   levelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  levelIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.full,
-    backgroundColor: '#8B5CF6' + '22',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  levelIcon: { width: 44, height: 44, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
   levelInfo: { flex: 1 },
-  levelTitle: { color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '700' },
-  levelSub: { color: Colors.textSecondary, fontSize: Typography.xs, marginTop: 2 },
+  levelTitle: { fontSize: Typography.base, fontWeight: '700' },
+  levelSub: { fontSize: Typography.xs, marginTop: 2 },
   levelNum: { color: '#8B5CF6', fontSize: Typography['2xl'], fontWeight: '800' },
-  xpBg: {
-    height: 6,
-    backgroundColor: Colors.surfaceAlt,
-    borderRadius: Radius.full,
-    overflow: 'hidden',
-  },
-  xpFill: {
-    height: '100%',
-    backgroundColor: '#8B5CF6',
-    borderRadius: Radius.full,
-  },
-  xpHint: { color: Colors.textMuted, fontSize: Typography.xs, textAlign: 'right' },
+  xpBg: { height: 6, borderRadius: Radius.full, overflow: 'hidden' },
+  xpFill: { height: '100%', backgroundColor: '#8B5CF6', borderRadius: Radius.full },
+  xpHint: { fontSize: Typography.xs, textAlign: 'right' },
 
-  // Upgrade banner
-  upgradeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.orange + '15',
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    borderWidth: 1,
-    borderColor: Colors.orange + '44',
-    marginBottom: Spacing.sm,
-    gap: Spacing.sm,
-  },
+  // Upgrade
+  upgradeBanner: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.xl, padding: Spacing.base, borderWidth: 1, marginBottom: Spacing.sm, gap: Spacing.sm },
   upgradeLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  upgradeTitle: { color: Colors.orange, fontSize: Typography.base, fontWeight: '700' },
-  upgradeSub: { color: Colors.textSecondary, fontSize: Typography.xs, marginTop: 2 },
+  upgradeTitle: { fontSize: Typography.base, fontWeight: '700' },
+  upgradeSub: { fontSize: Typography.xs, marginTop: 2 },
 
-  // Settings sections
+  // Settings
   section: { gap: Spacing.xs },
 
   // Sign out
-  signOutBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.error + '15',
-    borderRadius: Radius.full,
-    height: 50,
-    borderWidth: 1,
-    borderColor: Colors.error + '33',
-    marginTop: Spacing.base,
-  },
-  signOutText: { color: Colors.error, fontSize: Typography.base, fontWeight: '600' },
-
-  version: {
-    color: Colors.textMuted,
-    fontSize: Typography.xs,
-    textAlign: 'center',
-    marginTop: Spacing.xl,
-  },
+  signOutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.sm, borderRadius: Radius.full, height: 50, borderWidth: 1, marginTop: Spacing.base },
+  signOutText: { fontSize: Typography.base, fontWeight: '600' },
+  version: { fontSize: Typography.xs, textAlign: 'center', marginTop: Spacing.xl, marginBottom: Spacing.xl },
 });
