@@ -92,11 +92,14 @@ function EditProfileModal({
       const { error } = await supabase.from('users').update({
         display_name: name.trim(),
         timezone,
-        avatar_url: avatarColor, // store chosen color as avatar_url for now
+        avatar_url: avatarColor,
         updated_at: new Date().toISOString(),
       }).eq('id', session.user.id);
 
-      if (error) throw error;
+      if (error) {
+        console.error('Profile update error:', error.message, error.code);
+        throw new Error(error.message);
+      }
 
       onSaved(name.trim(), timezone, avatarColor);
       onClose();
