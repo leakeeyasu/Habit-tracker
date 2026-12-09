@@ -37,6 +37,13 @@
           "color": "#F97316",
           "androidMode": "default"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow HabitTracker to access your photos to set a profile picture.",
+          "cameraPermission": "Allow HabitTracker to use the camera to take a profile photo."
+        }
       ]
     ],
     "experiments": {
