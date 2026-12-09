@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -13,10 +14,12 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
+  Image,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
 import { signOut, supabase } from '../../lib/supabase';
 import { useUser } from '../../lib/UserContext';
@@ -53,6 +56,7 @@ function EditProfileModal({
   initialName,
   initialTimezone,
   initialAvatarColor,
+  initialPhotoUrl,
   onSaved,
 }: {
   visible: boolean;
@@ -60,24 +64,103 @@ function EditProfileModal({
   initialName: string;
   initialTimezone: string;
   initialAvatarColor: string;
-  onSaved: (name: string, timezone: string, avatarColor: string) => void;
+  initialPhotoUrl: string | null;
+  onSaved: (name: string, timezone: string, avatarColor: string, photoUrl: string | null) => void;
 }) {
   const { colors: C } = useTheme();
   const insets = useSafeAreaInsets();
   const [name, setName] = useState(initialName);
   const [timezone, setTimezone] = useState(initialTimezone);
   const [avatarColor, setAvatarColor] = useState(initialAvatarColor);
+  const [photoUri, setPhotoUri] = useState<string | null>(initialPhotoUrl);
+  const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [showTzPicker, setShowTzPicker] = useState(false);
 
-  // Reset when modal opens
   useEffect(() => {
     if (visible) {
       setName(initialName);
       setTimezone(initialTimezone);
       setAvatarColor(initialAvatarColor);
+      setPhotoUri(initialPhotoUrl);
     }
-  }, [visible, initialName, initialTimezone, initialAvatarColor]);
+  }, [visible, initialName, initialTimezone, initialAvatarColor, initialPhotoUrl]);
+
+  // ── Photo picker ────────────────────────────────────────────────────────────
+
+  async function pickPhoto(source: 'library' | 'camera') {
+    // Request permission
+    if (source === 'camera') {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Allow camera access in Settings to take a photo.');
+        return;
+      }
+    } else {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Allow photo library access in Settings to pick a photo.');
+        return;
+      }
+    }
+
+    const result = source === 'camera'
+      ? await ImagePicker.launchCameraAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [1, 1], quality: 0.7 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: 'images', allowsEditing: true, aspect: [1, 1], quality: 0.7 });
+
+    if (!result.canceled && result.assets[0]) {
+      await uploadPhoto(result.assets[0].uri);
+    }
+  }
+
+  async function showPhotoPicker() {
+    Alert.alert('Profile Photo', 'Choose a source', [
+      { text: 'Camera', onPress: () => pickPhoto('camera') },
+      { text: 'Photo Library', onPress: () => pickPhoto('library') },
+      { text: 'Remove Photo', style: 'destructive', onPress: () => setPhotoUri(null) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
+  async function uploadPhoto(uri: string) {
+    setUploading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('Not signed in');
+
+      // Read the image as base64
+      const response = await fetch(uri);
+      const blob = await response.blob();
+      const arrayBuffer = await blob.arrayBuffer();
+      const uint8Array = new Uint8Array(arrayBuffer);
+
+      const ext = uri.split('.').pop()?.toLowerCase() ?? 'jpg';
+      const fileName = `${session.user.id}/avatar.${ext}`;
+      const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, uint8Array, {
+          contentType,
+          upsert: true,
+        });
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      setPhotoUri(publicUrl);
+    } catch (e: any) {
+      Alert.alert('Upload failed', e.message ?? 'Could not upload photo.');
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  // ── Save ────────────────────────────────────────────────────────────────────
 
   async function handleSave() {
     if (!name.trim()) {
@@ -89,19 +172,19 @@ function EditProfileModal({
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error('Not signed in');
 
+      // Store photo URL if set, otherwise store chosen color
+      const avatarValue = photoUri ?? avatarColor;
+
       const { error } = await supabase.from('users').update({
         display_name: name.trim(),
         timezone,
-        avatar_url: avatarColor,
+        avatar_url: avatarValue,
         updated_at: new Date().toISOString(),
       }).eq('id', session.user.id);
 
-      if (error) {
-        console.error('Profile update error:', error.message, error.code);
-        throw new Error(error.message);
-      }
+      if (error) throw new Error(error.message);
 
-      onSaved(name.trim(), timezone, avatarColor);
+      onSaved(name.trim(), timezone, avatarColor, photoUri);
       onClose();
     } catch (e: any) {
       Alert.alert('Error', e.message ?? 'Failed to save profile.');
@@ -109,6 +192,10 @@ function EditProfileModal({
       setSaving(false);
     }
   }
+
+  // ── Render ──────────────────────────────────────────────────────────────────
+
+  const isPhoto = photoUri && photoUri.startsWith('http');
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -118,7 +205,6 @@ function EditProfileModal({
         style={em.kav}
       >
         <View style={[em.sheet, { backgroundColor: C.surface, paddingBottom: insets.bottom + Spacing.base }]}>
-          {/* Handle */}
           <View style={[em.handle, { backgroundColor: C.surfaceBorder }]} />
 
           {/* Header */}
@@ -127,10 +213,10 @@ function EditProfileModal({
               <Ionicons name="close" size={22} color={C.textSecondary} />
             </Pressable>
             <Text style={[em.title, { color: C.textPrimary }]}>Edit Profile</Text>
-            <TouchableOpacity onPress={handleSave} disabled={saving || !name.trim()}>
+            <TouchableOpacity onPress={handleSave} disabled={saving || uploading || !name.trim()}>
               {saving
                 ? <ActivityIndicator color={C.orange} size="small" />
-                : <Text style={[em.saveBtn, !name.trim() && { color: C.textMuted }]}>Save</Text>
+                : <Text style={[em.saveBtn, (!name.trim() || uploading) && { color: C.textMuted }]}>Save</Text>
               }
             </TouchableOpacity>
           </View>
@@ -140,31 +226,132 @@ function EditProfileModal({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Avatar preview */}
+            {/* ── Avatar section ── */}
             <View style={em.avatarSection}>
-              <View style={[em.avatarPreview, { backgroundColor: avatarColor, shadowColor: avatarColor }]}>
-                <Text style={em.avatarInitial}>
-                  {name.trim().charAt(0).toUpperCase() || '?'}
-                </Text>
-              </View>
-              <Text style={[em.avatarHint, { color: C.textMuted }]}>Choose a color</Text>
-              <View style={em.colorRow}>
-                {AVATAR_COLORS.map((color) => (
-                  <Pressable
-                    key={color}
-                    style={[
-                      em.colorSwatch,
-                      { backgroundColor: color },
-                      avatarColor === color && em.colorSwatchSelected,
-                    ]}
-                    onPress={() => setAvatarColor(color)}
-                  >
-                    {avatarColor === color && (
-                      <Ionicons name="checkmark" size={14} color="#fff" />
-                    )}
+              <Pressable onPress={showPhotoPicker} style={em.avatarTouchable}>
+                {uploading ? (
+                  <View style={[em.avatarPreview, { backgroundColor: C.surfaceAlt }]}>
+                    <ActivityIndicator color={C.orange} size="large" />
+                  </View>
+                ) : isPhoto ? (
+                  <Image source={{ uri: photoUri! }} style={em.avatarPhoto} />
+                ) : (
+                  <View style={[em.avatarPreview, { backgroundColor: avatarColor, shadowColor: avatarColor }]}>
+                    <Text style={em.avatarInitial}>
+                      {name.trim().charAt(0).toUpperCase() || '?'}
+                    </Text>
+                  </View>
+                )}
+                {/* Camera badge */}
+                <View style={[em.cameraBadge, { backgroundColor: C.orange }]}>
+                  <Ionicons name="camera" size={12} color="#fff" />
+                </View>
+              </Pressable>
+
+              <Text style={[em.avatarHint, { color: C.textMuted }]}>
+                Tap to change photo
+              </Text>
+
+              {/* Color picker — only shown when no photo */}
+              {!isPhoto && (
+                <>
+                  <Text style={[em.colorLabel, { color: C.textSecondary }]}>Or pick a color</Text>
+                  <View style={em.colorRow}>
+                    {AVATAR_COLORS.map((color) => (
+                      <Pressable
+                        key={color}
+                        style={[
+                          em.colorSwatch,
+                          { backgroundColor: color },
+                          avatarColor === color && em.colorSwatchSelected,
+                        ]}
+                        onPress={() => setAvatarColor(color)}
+                      >
+                        {avatarColor === color && (
+                          <Ionicons name="checkmark" size={14} color="#fff" />
+                        )}
+                      </Pressable>
+                    ))}
+                  </View>
+                </>
+              )}
+
+              {/* Remove photo button */}
+              {isPhoto && (
+                <Pressable
+                  onPress={() => setPhotoUri(null)}
+                  style={[em.removePhotoBtn, { borderColor: C.error + '55' }]}
+                >
+                  <Ionicons name="trash-outline" size={14} color={C.error} />
+                  <Text style={[em.removePhotoText, { color: C.error }]}>Remove photo</Text>
+                </Pressable>
+              )}
+            </View>
+
+            {/* ── Display name ── */}
+            <View style={em.field}>
+              <Text style={[em.fieldLabel, { color: C.textSecondary }]}>Display Name</Text>
+              <View style={[em.inputWrap, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}>
+                <Ionicons name="person-outline" size={18} color={C.textMuted} style={{ marginRight: Spacing.sm }} />
+                <TextInput
+                  style={[em.input, { color: C.textPrimary }]}
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Your name"
+                  placeholderTextColor={C.textMuted}
+                  autoCapitalize="words"
+                  maxLength={50}
+                />
+                {name.length > 0 && (
+                  <Pressable onPress={() => setName('')} hitSlop={8}>
+                    <Ionicons name="close-circle" size={18} color={C.textMuted} />
                   </Pressable>
-                ))}
+                )}
               </View>
+              <Text style={[em.charCount, { color: C.textMuted }]}>{name.length}/50</Text>
+            </View>
+
+            {/* ── Timezone ── */}
+            <View style={em.field}>
+              <Text style={[em.fieldLabel, { color: C.textSecondary }]}>Timezone</Text>
+              <Pressable
+                style={[em.inputWrap, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}
+                onPress={() => setShowTzPicker(!showTzPicker)}
+              >
+                <Ionicons name="time-outline" size={18} color={C.textMuted} style={{ marginRight: Spacing.sm }} />
+                <Text style={[em.tzValue, { color: C.textPrimary }]}>{timezone}</Text>
+                <Ionicons name={showTzPicker ? 'chevron-up' : 'chevron-down'} size={16} color={C.textMuted} />
+              </Pressable>
+
+              {showTzPicker && (
+                <View style={[em.tzList, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}>
+                  <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                    {TIMEZONES.map((tz) => (
+                      <Pressable
+                        key={tz}
+                        style={[
+                          em.tzItem,
+                          { borderBottomColor: C.surfaceBorder },
+                          timezone === tz && { backgroundColor: C.orange + '18' },
+                        ]}
+                        onPress={() => { setTimezone(tz); setShowTzPicker(false); }}
+                      >
+                        <Text style={[em.tzItemText, { color: timezone === tz ? C.orange : C.textSecondary }]}>
+                          {tz}
+                        </Text>
+                        {timezone === tz && <Ionicons name="checkmark" size={16} color={C.orange} />}
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                </View>
+              )}
+            </View>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
             </View>
 
             {/* Display name */}
@@ -251,19 +438,36 @@ const em = StyleSheet.create({
 
   // Avatar
   avatarSection: { alignItems: 'center', gap: Spacing.sm },
+  avatarTouchable: { position: 'relative' },
   avatarPreview: {
-    width: 72, height: 72, borderRadius: Radius.full,
+    width: 88, height: 88, borderRadius: 44,
     alignItems: 'center', justifyContent: 'center',
     shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.5, shadowRadius: 16, elevation: 8,
   },
-  avatarInitial: { color: '#fff', fontSize: 32, fontWeight: '800' },
+  avatarPhoto: {
+    width: 88, height: 88, borderRadius: 44,
+  },
+  avatarInitial: { color: '#fff', fontSize: 36, fontWeight: '800' },
+  cameraBadge: {
+    position: 'absolute', bottom: 2, right: 2,
+    width: 26, height: 26, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 2, borderColor: Colors.surface,
+  },
   avatarHint: { fontSize: Typography.xs },
+  colorLabel: { fontSize: Typography.xs, fontWeight: '500' },
   colorRow: { flexDirection: 'row', gap: Spacing.md, flexWrap: 'wrap', justifyContent: 'center' },
   colorSwatch: {
     width: 32, height: 32, borderRadius: Radius.full,
     alignItems: 'center', justifyContent: 'center',
   },
   colorSwatchSelected: { borderWidth: 2.5, borderColor: '#fff' },
+  removePhotoBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: Spacing.xs,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
+    borderRadius: Radius.full, borderWidth: 1,
+  },
+  removePhotoText: { fontSize: Typography.xs, fontWeight: '500' },
 
   // Fields
   field: { gap: Spacing.sm },
@@ -278,14 +482,10 @@ const em = StyleSheet.create({
 
   // Timezone
   tzValue: { flex: 1, fontSize: Typography.base },
-  tzList: {
-    borderRadius: Radius.md, borderWidth: 1,
-    marginTop: Spacing.xs, overflow: 'hidden',
-  },
+  tzList: { borderRadius: Radius.md, borderWidth: 1, marginTop: Spacing.xs, overflow: 'hidden' },
   tzItem: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm,
-    borderBottomWidth: 1,
+    paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderBottomWidth: 1,
   },
   tzItemText: { fontSize: Typography.sm },
 });
@@ -421,8 +621,9 @@ export default function ProfileScreen() {
   }
 
   const plan = user.plan;
-  // Use avatarUrl as color if it's a hex color
-  const avatarColor = user.avatarUrl?.startsWith('#') ? user.avatarUrl : C.orange;
+  // avatarUrl can be a hex color OR a full https:// photo URL
+  const isPhoto = user.avatarUrl?.startsWith('http');
+  const avatarColor = (!isPhoto && user.avatarUrl?.startsWith('#')) ? user.avatarUrl : C.orange;
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
@@ -433,15 +634,22 @@ export default function ProfileScreen() {
         {/* ── Avatar + name ── */}
         <View style={styles.hero}>
           <Pressable onPress={() => setShowEditModal(true)} style={styles.avatarWrap}>
-            <View style={[styles.avatarRing, { borderColor: avatarColor + '88' }]}>
-              <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
-                <Text style={styles.avatarInitial}>
-                  {user.displayName.charAt(0).toUpperCase()}
-                </Text>
-              </View>
+            <View style={[styles.avatarRing, { borderColor: isPhoto ? C.orange + '55' : avatarColor + '88' }]}>
+              {isPhoto ? (
+                <Image
+                  source={{ uri: user.avatarUrl! }}
+                  style={styles.avatarPhoto}
+                />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: avatarColor }]}>
+                  <Text style={styles.avatarInitial}>
+                    {user.displayName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
             </View>
-            <View style={[styles.editBadge, { backgroundColor: C.surface, borderColor: C.surfaceBorder }]}>
-              <Ionicons name="pencil" size={10} color={C.textSecondary} />
+            <View style={[styles.editBadge, { backgroundColor: C.orange, borderColor: C.bg }]}>
+              <Ionicons name="pencil" size={10} color="#fff" />
             </View>
           </Pressable>
 
@@ -620,10 +828,8 @@ export default function ProfileScreen() {
         initialName={user.displayName}
         initialTimezone={user.timezone}
         initialAvatarColor={avatarColor}
-        onSaved={async (name, timezone, color) => {
-          // Refresh user context so name/timezone update everywhere
-          await refresh();
-        }}
+        initialPhotoUrl={isPhoto ? user.avatarUrl : null}
+        onSaved={async () => { await refresh(); }}
       />
     </SafeAreaView>
   );
@@ -640,6 +846,7 @@ const styles = StyleSheet.create({
   avatarRing: { width: 68, height: 68, borderRadius: Radius.full, padding: 3, borderWidth: 2.5 },
   avatar: { flex: 1, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
   avatarInitial: { color: '#fff', fontSize: 26, fontWeight: '800' },
+  avatarPhoto: { width: 62, height: 62, borderRadius: 31 },
   editBadge: {
     position: 'absolute', bottom: 0, right: 0,
     width: 20, height: 20, borderRadius: 10,
