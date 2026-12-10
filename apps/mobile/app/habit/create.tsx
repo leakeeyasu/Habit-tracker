@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Alert } from 'react-native';
 import { router } from 'expo-router';
 import { Colors } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 import { HabitFormSheet, HabitFormValues } from '../../components/sheets/HabitFormSheet';
 import { supabase, ensureUserProfile } from '../../lib/supabase';
 
 export default function CreateHabitModal() {
+  const { colors: C } = useTheme();
   const [saving, setSaving] = useState(false);
 
   async function handleSave(values: HabitFormValues) {
@@ -56,7 +58,7 @@ export default function CreateHabitModal() {
   }
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: C.bg + 'CC' }]}>
       <HabitFormSheet
         mode="create"
         onSave={handleSave}
@@ -67,5 +69,5 @@ export default function CreateHabitModal() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg + 'CC' },
+  root: { flex: 1 },
 });

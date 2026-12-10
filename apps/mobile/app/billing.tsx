@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../constants/theme';
+import { useTheme } from '../lib/ThemeContext';
 
 // ─── Feature comparison ───────────────────────────────────────────────────────
 
@@ -40,6 +41,8 @@ function FeatureRow({
   free: string | boolean;
   pro: string | boolean;
 }) {
+  const { colors: C } = useTheme();
+
   function Cell({ val }: { val: string | boolean }) {
     if (typeof val === 'boolean') {
       return (
@@ -47,21 +50,21 @@ function FeatureRow({
           <Ionicons
             name={val ? 'checkmark-circle' : 'close-circle'}
             size={18}
-            color={val ? Colors.success : Colors.textMuted}
+            color={val ? C.success : C.textMuted}
           />
         </View>
       );
     }
     return (
       <View style={fr.cell}>
-        <Text style={fr.cellText}>{val}</Text>
+        <Text style={[fr.cellText, { color: C.textPrimary }]}>{val}</Text>
       </View>
     );
   }
 
   return (
-    <View style={fr.row}>
-      <Text style={fr.label}>{label}</Text>
+    <View style={[fr.row, { borderBottomColor: C.surfaceBorder }]}>
+      <Text style={[fr.label, { color: C.textSecondary }]}>{label}</Text>
       <Cell val={free} />
       <Cell val={pro} />
     </View>
@@ -74,11 +77,10 @@ const fr = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: Spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.surfaceBorder,
   },
-  label: { flex: 1, color: Colors.textSecondary, fontSize: Typography.sm },
+  label: { flex: 1, fontSize: Typography.sm },
   cell: { width: 72, alignItems: 'center' },
-  cellText: { color: Colors.textPrimary, fontSize: Typography.sm, fontWeight: '600' },
+  cellText: { fontSize: Typography.sm, fontWeight: '600' },
 });
 
 // ─── Plan card ────────────────────────────────────────────────────────────────
@@ -102,37 +104,51 @@ function PlanCard({
   onCta: () => void;
   current: boolean;
 }) {
+  const { colors: C } = useTheme();
+
   return (
     <View
       style={[
         pc.card,
-        highlight && pc.cardHighlight,
+        { backgroundColor: C.surface, borderColor: C.surfaceBorder },
+        highlight && { borderColor: C.orange + '66', backgroundColor: C.orange + '0A' },
       ]}
     >
       {highlight && (
-        <View style={pc.popularBadge}>
-          <Ionicons name="star" size={11} color={Colors.orange} />
-          <Text style={pc.popularText}>Most Popular</Text>
+        <View style={[pc.popularBadge, { backgroundColor: C.orange + '22' }]}>
+          <Ionicons name="star" size={11} color={C.orange} />
+          <Text style={[pc.popularText, { color: C.orange }]}>Most Popular</Text>
         </View>
       )}
-      <Text style={pc.name}>{name}</Text>
+      <Text style={[pc.name, { color: C.textPrimary }]}>{name}</Text>
       <View style={pc.priceRow}>
-        <Text style={pc.price}>{price}</Text>
-        <Text style={pc.period}>{period}</Text>
+        <Text style={[pc.price, { color: C.textPrimary }]}>{price}</Text>
+        <Text style={[pc.period, { color: C.textSecondary }]}>{period}</Text>
       </View>
       {features.map((f) => (
         <View key={f} style={pc.featureRow}>
-          <Ionicons name="checkmark-circle" size={15} color={Colors.success} />
-          <Text style={pc.featureText}>{f}</Text>
+          <Ionicons name="checkmark-circle" size={15} color={C.success} />
+          <Text style={[pc.featureText, { color: C.textSecondary }]}>{f}</Text>
         </View>
       ))}
       <TouchableOpacity
-        style={[pc.cta, highlight ? pc.ctaHighlight : pc.ctaDefault, current && pc.ctaCurrent]}
+        style={[
+          pc.cta,
+          highlight
+            ? { backgroundColor: C.orange }
+            : { backgroundColor: C.surface, borderWidth: 1, borderColor: C.surfaceBorder },
+          current && { backgroundColor: C.surfaceAlt, borderWidth: 1, borderColor: C.surfaceBorder },
+        ]}
         onPress={onCta}
         disabled={current}
         activeOpacity={0.85}
       >
-        <Text style={[pc.ctaText, !highlight && pc.ctaTextDim, current && pc.ctaTextCurrent]}>
+        <Text style={[
+          pc.ctaText,
+          !highlight && { color: C.textPrimary },
+          highlight && { color: C.white },
+          current && { color: C.textMuted },
+        ]}>
           {current ? 'Current Plan' : ctaLabel}
         </Text>
       </TouchableOpacity>
@@ -142,37 +158,30 @@ function PlanCard({
 
 const pc = StyleSheet.create({
   card: {
-    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: Spacing.base,
     gap: Spacing.sm,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
     flex: 1,
     ...Shadow.card,
-  },
-  cardHighlight: {
-    borderColor: Colors.orange + '66',
-    backgroundColor: Colors.orange + '0A',
   },
   popularBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     alignSelf: 'flex-start',
-    backgroundColor: Colors.orange + '22',
     paddingHorizontal: Spacing.sm,
     paddingVertical: 3,
     borderRadius: Radius.full,
     marginBottom: Spacing.xs,
   },
-  popularText: { color: Colors.orange, fontSize: 10, fontWeight: '700' },
-  name: { color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '700' },
+  popularText: { fontSize: 10, fontWeight: '700' },
+  name: { fontSize: Typography.base, fontWeight: '700' },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  price: { color: Colors.textPrimary, fontSize: Typography['2xl'], fontWeight: '800' },
-  period: { color: Colors.textSecondary, fontSize: Typography.xs },
+  price: { fontSize: Typography['2xl'], fontWeight: '800' },
+  period: { fontSize: Typography.xs },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  featureText: { color: Colors.textSecondary, fontSize: Typography.xs, flex: 1 },
+  featureText: { fontSize: Typography.xs, flex: 1 },
   cta: {
     borderRadius: Radius.full,
     height: 44,
@@ -180,20 +189,7 @@ const pc = StyleSheet.create({
     justifyContent: 'center',
     marginTop: Spacing.xs,
   },
-  ctaDefault: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  ctaHighlight: { backgroundColor: Colors.orange },
-  ctaCurrent: {
-    backgroundColor: Colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-  },
-  ctaText: { color: Colors.white, fontSize: Typography.sm, fontWeight: '700' },
-  ctaTextDim: { color: Colors.textPrimary },
-  ctaTextCurrent: { color: Colors.textMuted },
+  ctaText: { fontSize: Typography.sm, fontWeight: '700' },
 });
 
 // ─── Main screen ─────────────────────────────────────────────────────────────
@@ -201,25 +197,26 @@ const pc = StyleSheet.create({
 const WEB_DASHBOARD_URL = 'https://habittracker.app/billing'; // replace with real URL
 
 export default function BillingScreen() {
+  const { colors: C } = useTheme();
   const plan: 'free' | 'pro' = 'free'; // replace with store subscription
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={[styles.root, { backgroundColor: C.bg }]} edges={['top']}>
       {/* Top bar */}
       <View style={styles.topBar}>
         <Pressable style={styles.backBtn} onPress={() => router.back()}>
-          <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
+          <Ionicons name="chevron-back" size={22} color={C.textPrimary} />
         </Pressable>
-        <Text style={styles.topTitle}>Plans & Billing</Text>
+        <Text style={[styles.topTitle, { color: C.textPrimary }]}>Plans & Billing</Text>
         <View style={{ width: 36 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Hero */}
-        <View style={styles.heroCard}>
-          <Ionicons name="star" size={32} color={Colors.orange} />
-          <Text style={styles.heroTitle}>Upgrade to Pro</Text>
-          <Text style={styles.heroSub}>
+        <View style={[styles.heroCard, { backgroundColor: C.surface, borderColor: C.orange + '33' }]}>
+          <Ionicons name="star" size={32} color={C.orange} />
+          <Text style={[styles.heroTitle, { color: C.textPrimary }]}>Upgrade to Pro</Text>
+          <Text style={[styles.heroSub, { color: C.textSecondary }]}>
             Unlock unlimited habits, custom heatmap palettes, and your Pro badge.
           </Text>
         </View>
@@ -254,20 +251,20 @@ export default function BillingScreen() {
         </View>
 
         {/* Web-only note */}
-        <View style={styles.webNote}>
-          <Ionicons name="information-circle-outline" size={16} color={Colors.textMuted} />
-          <Text style={styles.webNoteText}>
+        <View style={[styles.webNote, { backgroundColor: C.surface, borderColor: C.surfaceBorder }]}>
+          <Ionicons name="information-circle-outline" size={16} color={C.textMuted} />
+          <Text style={[styles.webNoteText, { color: C.textMuted }]}>
             Billing is managed on the web dashboard. Tap Upgrade to open it in your browser.
           </Text>
         </View>
 
         {/* Feature table */}
-        <View style={styles.tableCard}>
-          <Text style={styles.tableTitle}>Full Comparison</Text>
-          <View style={styles.tableHeader}>
-            <Text style={[styles.tableCol, { flex: 1 }]}>Feature</Text>
-            <Text style={styles.tableCol}>Free</Text>
-            <Text style={[styles.tableCol, { color: Colors.orange }]}>Pro</Text>
+        <View style={[styles.tableCard, { backgroundColor: C.surface, borderColor: C.surfaceBorder }]}>
+          <Text style={[styles.tableTitle, { color: C.textPrimary }]}>Full Comparison</Text>
+          <View style={[styles.tableHeader, { borderBottomColor: C.surfaceBorder }]}>
+            <Text style={[styles.tableCol, { flex: 1, color: C.textSecondary }]}>Feature</Text>
+            <Text style={[styles.tableCol, { color: C.textSecondary }]}>Free</Text>
+            <Text style={[styles.tableCol, { color: C.orange }]}>Pro</Text>
           </View>
           {FEATURES.map((f) => (
             <FeatureRow key={f.label} {...f} />
@@ -275,9 +272,9 @@ export default function BillingScreen() {
         </View>
 
         {/* Yearly option note */}
-        <View style={styles.yearlyNote}>
-          <Ionicons name="pricetag-outline" size={16} color={Colors.success} />
-          <Text style={styles.yearlyText}>
+        <View style={[styles.yearlyNote, { backgroundColor: C.success + '15', borderColor: C.success + '33' }]}>
+          <Ionicons name="pricetag-outline" size={16} color={C.success} />
+          <Text style={[styles.yearlyText, { color: C.success }]}>
             Save 2 months with the yearly plan — $49.99/year.
           </Text>
         </View>
@@ -289,7 +286,7 @@ export default function BillingScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg },
+  root: { flex: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -304,23 +301,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  topTitle: { flex: 1, color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '700', textAlign: 'center' },
+  topTitle: { flex: 1, fontSize: Typography.base, fontWeight: '700', textAlign: 'center' },
   scroll: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, gap: Spacing.base },
 
   // Hero
   heroCard: {
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: Spacing.xl,
     borderWidth: 1,
-    borderColor: Colors.orange + '33',
     ...Shadow.glow,
   },
-  heroTitle: { color: Colors.textPrimary, fontSize: Typography.xl, fontWeight: '800' },
+  heroTitle: { fontSize: Typography.xl, fontWeight: '800' },
   heroSub: {
-    color: Colors.textSecondary,
     fontSize: Typography.sm,
     textAlign: 'center',
     lineHeight: 20,
@@ -334,38 +328,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.sm,
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
-  webNoteText: { flex: 1, color: Colors.textMuted, fontSize: Typography.xs, lineHeight: 18 },
+  webNoteText: { flex: 1, fontSize: Typography.xs, lineHeight: 18 },
 
   // Table
   tableCard: {
-    backgroundColor: Colors.surface,
     borderRadius: Radius.xl,
     padding: Spacing.base,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
     gap: Spacing.sm,
     ...Shadow.card,
   },
-  tableTitle: { color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '600' },
-  tableHeader: { flexDirection: 'row', alignItems: 'center', paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.surfaceBorder },
-  tableCol: { width: 72, color: Colors.textSecondary, fontSize: Typography.xs, fontWeight: '600', textAlign: 'center' },
+  tableTitle: { fontSize: Typography.base, fontWeight: '600' },
+  tableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  tableCol: { width: 72, fontSize: Typography.xs, fontWeight: '600', textAlign: 'center' },
 
   // Yearly
   yearlyNote: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.success + '15',
     borderRadius: Radius.lg,
     padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.success + '33',
   },
-  yearlyText: { flex: 1, color: Colors.success, fontSize: Typography.xs, lineHeight: 18 },
+  yearlyText: { flex: 1, fontSize: Typography.xs, lineHeight: 18 },
 });

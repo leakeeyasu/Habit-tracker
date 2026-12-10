@@ -78,9 +78,9 @@ function HabitRow({
 const row = StyleSheet.create({
   wrap: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.surface, borderRadius: Radius.lg,
+    borderRadius: Radius.lg,
     padding: Spacing.md, gap: Spacing.md,
-    borderWidth: 1, borderColor: Colors.surfaceBorder,
+    borderWidth: 1,
     ...Shadow.card,
   },
   iconBox: {
@@ -88,8 +88,8 @@ const row = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   info: { flex: 1, gap: 3 },
-  title: { color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '600' },
-  meta: { color: Colors.textSecondary, fontSize: Typography.xs },
+  title: { fontSize: Typography.base, fontWeight: '600' },
+  meta: { fontSize: Typography.xs },
   badge: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   badgeDone: {},
 });
@@ -117,6 +117,7 @@ export default function HabitsScreen() {
     limitBanner: { backgroundColor: Colors.orange + '15', borderColor: Colors.orange + '33' },
     limitText: { color: Colors.textSecondary },
     limitCta: { color: Colors.orange },
+    addBtn: { backgroundColor: Colors.orange },
     addBtnDisabled: { backgroundColor: Colors.textMuted },
   };
 
@@ -188,7 +189,7 @@ export default function HabitsScreen() {
           </Text>
         </View>
         <TouchableOpacity
-          style={[styles.addBtn, freeLimit && [styles.addBtnDisabled, t.addBtnDisabled]]}
+          style={[styles.addBtn, t.addBtn, freeLimit && [styles.addBtnDisabled, t.addBtnDisabled]]}
           onPress={() => {
             if (freeLimit) {
               Alert.alert(
@@ -256,35 +257,35 @@ export default function HabitsScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg },
+  root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: {
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'flex-start', paddingHorizontal: Spacing.base,
     paddingTop: Spacing.sm, marginBottom: Spacing.base,
   },
-  title: { color: Colors.textPrimary, fontSize: Typography['2xl'], fontWeight: '700' },
-  subtitle: { color: Colors.textSecondary, fontSize: Typography.sm, marginTop: 2 },
+  title: { fontSize: Typography['2xl'], fontWeight: '700' },
+  subtitle: { fontSize: Typography.sm, marginTop: 2 },
   addBtn: {
     width: 42, height: 42, borderRadius: Radius.full,
-    backgroundColor: Colors.orange, alignItems: 'center',
+    alignItems: 'center',
     justifyContent: 'center', marginTop: 2, ...Shadow.card,
   },
-  addBtnDisabled: { backgroundColor: Colors.textMuted },
+  addBtnDisabled: {},
   list: { paddingHorizontal: Spacing.base, gap: Spacing.sm },
   empty: {
     alignItems: 'center', paddingTop: Spacing['4xl'],
     gap: Spacing.md,
   },
-  emptyTitle: { color: Colors.textPrimary, fontSize: Typography.lg, fontWeight: '700' },
-  emptySub: { color: Colors.textSecondary, fontSize: Typography.sm },
+  emptyTitle: { fontSize: Typography.lg, fontWeight: '700' },
+  emptySub: { fontSize: Typography.sm },
   limitBanner: {
     flexDirection: 'row', alignItems: 'flex-start',
-    gap: Spacing.sm, backgroundColor: Colors.orange + '15',
+    gap: Spacing.sm,
     borderRadius: Radius.lg, padding: Spacing.md,
-    borderWidth: 1, borderColor: Colors.orange + '33',
+    borderWidth: 1,
     marginTop: Spacing.sm,
   },
-  limitText: { color: Colors.textSecondary, fontSize: Typography.sm, flex: 1, lineHeight: 20 },
-  limitCta: { color: Colors.orange, fontWeight: '600' },
+  limitText: { fontSize: Typography.sm, flex: 1, lineHeight: 20 },
+  limitCta: { fontWeight: '600' },
 });

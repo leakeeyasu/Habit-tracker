@@ -57,12 +57,10 @@ const CARD_W = (SW - Spacing.base * 2 - Spacing.md * 2) / 3;
 const card = StyleSheet.create({
   wrap: {
     width: CARD_W,
-    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     gap: Spacing.xs,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
     ...Shadow.card,
   },
   iconBox: {
@@ -70,9 +68,9 @@ const card = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
     marginBottom: Spacing.xs,
   },
-  value: { color: Colors.textPrimary, fontSize: Typography.xl, fontWeight: '700' },
-  unit: { color: Colors.textSecondary, fontSize: Typography.xs },
-  label: { color: Colors.textMuted, fontSize: Typography.xs, lineHeight: 15, marginTop: 2 },
+  value: { fontSize: Typography.xl, fontWeight: '700' },
+  unit: { fontSize: Typography.xs },
+  label: { fontSize: Typography.xs, lineHeight: 15, marginTop: 2 },
 });
 
 function AISuggestionChip({ icon, text }: { icon: string; text: string }) {
@@ -88,11 +86,11 @@ function AISuggestionChip({ icon, text }: { icon: string; text: string }) {
 const chip = StyleSheet.create({
   wrap: {
     flexDirection: 'row', alignItems: 'center', gap: Spacing.sm,
-    backgroundColor: Colors.surface, borderRadius: Radius.full,
+    borderRadius: Radius.full,
     paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md,
-    alignSelf: 'flex-start', borderWidth: 1, borderColor: Colors.surfaceBorder,
+    alignSelf: 'flex-start', borderWidth: 1,
   },
-  text: { color: Colors.textSecondary, fontSize: Typography.sm },
+  text: { fontSize: Typography.sm },
 });
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
@@ -178,7 +176,7 @@ export default function OnboardingScreen() {
 // ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg },
+  root: { flex: 1 },
   safe: { flex: 1, paddingHorizontal: Spacing.base },
 
   // Cards
@@ -197,7 +195,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xs,
   },
   tryLabel: {
-    color: Colors.textSecondary,
     fontSize: Typography.sm,
     fontWeight: '600',
     marginBottom: Spacing.xs,
@@ -210,22 +207,19 @@ const styles = StyleSheet.create({
     gap: Spacing.base,
   },
   heroTitle: {
-    color: Colors.textPrimary,
     fontSize: Typography['2xl'],
     fontWeight: '700',
     lineHeight: 36,
   },
-  heroAccent: { color: Colors.orange },
+  heroAccent: {},
   heroSubtitle: {
-    color: Colors.textSecondary,
     fontSize: Typography.sm,
     lineHeight: 20,
   },
-  heroBold: { color: Colors.textPrimary, fontWeight: '600' },
+  heroBold: { fontWeight: '600' },
 
   // Buttons
   primaryBtn: {
-    backgroundColor: Colors.orange,
     borderRadius: Radius.full,
     height: 54,
     alignItems: 'center',
@@ -234,7 +228,6 @@ const styles = StyleSheet.create({
     ...Shadow.card,
   },
   primaryBtnText: {
-    color: Colors.white,
     fontSize: Typography.base,
     fontWeight: '700',
   },
@@ -243,11 +236,9 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
   },
   secondaryBtnText: {
-    color: Colors.textMuted,
     fontSize: Typography.sm,
   },
   secondaryBtnAccent: {
-    color: Colors.orange,
     fontWeight: '600',
   },
 });

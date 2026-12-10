@@ -22,6 +22,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography, Radius, Spacing, Shadow } from '../../constants/theme';
+import { useTheme } from '../../lib/ThemeContext';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -66,6 +67,8 @@ function WeekdayPicker({
   selected: number[];
   onChange: (days: number[]) => void;
 }) {
+  const { colors: C } = useTheme();
+
   function toggle(i: number) {
     if (selected.includes(i)) {
       onChange(selected.filter((d) => d !== i));
@@ -80,10 +83,14 @@ function WeekdayPicker({
         return (
           <Pressable
             key={i}
-            style={[wd.day, on && wd.dayOn]}
+            style={[
+              wd.day,
+              { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder },
+              on && { backgroundColor: C.orange + '33', borderColor: C.orange },
+            ]}
             onPress={() => toggle(i)}
           >
-            <Text style={[wd.label, on && wd.labelOn]}>{d}</Text>
+            <Text style={[wd.label, { color: C.textMuted }, on && { color: C.orange }]}>{d}</Text>
           </Pressable>
         );
       })}
@@ -97,18 +104,11 @@ const wd = StyleSheet.create({
     flex: 1,
     height: 36,
     borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
-  dayOn: {
-    backgroundColor: Colors.orange + '33',
-    borderColor: Colors.orange,
-  },
-  label: { color: Colors.textMuted, fontSize: Typography.xs, fontWeight: '600' },
-  labelOn: { color: Colors.orange },
+  label: { fontSize: Typography.xs, fontWeight: '600' },
 });
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -133,6 +133,8 @@ interface Props {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) {
+  const { colors: C } = useTheme();
+
   const [title, setTitle] = useState(initialValues?.title ?? '');
   const [color, setColor] = useState(initialValues?.color ?? Colors.orange);
   const [icon, setIcon] = useState(initialValues?.icon ?? 'walk-outline');
@@ -152,20 +154,20 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      style={[styles.root, { backgroundColor: C.surface }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Handle bar */}
-      <View style={styles.handle} />
+      <View style={[styles.handle, { backgroundColor: C.surfaceBorder }]} />
 
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { borderBottomColor: C.surfaceBorder }]}>
         <Pressable onPress={onClose} hitSlop={12}>
-          <Ionicons name="close" size={22} color={Colors.textSecondary} />
+          <Ionicons name="close" size={22} color={C.textSecondary} />
         </Pressable>
-        <Text style={styles.title}>{mode === 'create' ? 'New Habit' : 'Edit Habit'}</Text>
+        <Text style={[styles.title, { color: C.textPrimary }]}>{mode === 'create' ? 'New Habit' : 'Edit Habit'}</Text>
         <TouchableOpacity onPress={handleSave} disabled={!title.trim()}>
-          <Text style={[styles.saveBtn, !title.trim() && styles.saveBtnDisabled]}>Save</Text>
+          <Text style={[styles.saveBtn, { color: C.orange }, !title.trim() && { color: C.textMuted }]}>Save</Text>
         </TouchableOpacity>
       </View>
 
@@ -179,20 +181,20 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
           <View style={[styles.previewIcon, { backgroundColor: color + '33' }]}>
             <Ionicons name={icon as any} size={22} color={color} />
           </View>
-          <Text style={[styles.previewTitle, { color: title ? Colors.textPrimary : Colors.textMuted }]}>
+          <Text style={[styles.previewTitle, { color: title ? C.textPrimary : C.textMuted }]}>
             {title || 'Habit name…'}
           </Text>
         </View>
 
         {/* Title */}
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Name</Text>
+          <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Name</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, { backgroundColor: C.surfaceAlt, color: C.textPrimary, borderColor: C.surfaceBorder }]}
             value={title}
             onChangeText={setTitle}
             placeholder="e.g. Morning Run"
-            placeholderTextColor={Colors.textMuted}
+            placeholderTextColor={C.textMuted}
             autoCapitalize="sentences"
             maxLength={60}
           />
@@ -200,7 +202,7 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 
         {/* Colour */}
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Colour</Text>
+          <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Colour</Text>
           <View style={styles.paletteRow}>
             {PALETTE.map((c) => (
               <Pressable
@@ -208,12 +210,12 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
                 style={[
                   styles.swatch,
                   { backgroundColor: c },
-                  color === c && styles.swatchSelected,
+                  color === c && { borderWidth: 2, borderColor: C.white },
                 ]}
                 onPress={() => setColor(c)}
               >
                 {color === c && (
-                  <Ionicons name="checkmark" size={14} color={Colors.white} />
+                  <Ionicons name="checkmark" size={14} color={C.white} />
                 )}
               </Pressable>
             ))}
@@ -222,13 +224,14 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 
         {/* Icon */}
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Icon</Text>
+          <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Icon</Text>
           <View style={styles.iconGrid}>
             {ICONS.map((ic) => (
               <Pressable
                 key={ic.name}
                 style={[
                   styles.iconOption,
+                  { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder },
                   icon === ic.name && { backgroundColor: color + '33', borderColor: color },
                 ]}
                 onPress={() => setIcon(ic.name)}
@@ -236,11 +239,12 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
                 <Ionicons
                   name={ic.name as any}
                   size={20}
-                  color={icon === ic.name ? color : Colors.textSecondary}
+                  color={icon === ic.name ? color : C.textSecondary}
                 />
                 <Text
                   style={[
                     styles.iconLabel,
+                    { color: C.textMuted },
                     icon === ic.name && { color: color },
                   ]}
                 >
@@ -253,18 +257,22 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 
         {/* Schedule */}
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Schedule</Text>
-          <View style={styles.segmented}>
+          <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Schedule</Text>
+          <View style={[styles.segmented, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}>
             {(['daily', 'weekdays'] as const).map((s) => (
               <Pressable
                 key={s}
-                style={[styles.segment, scheduleType === s && styles.segmentActive]}
+                style={[
+                  styles.segment,
+                  scheduleType === s && { backgroundColor: C.surface },
+                ]}
                 onPress={() => setScheduleType(s)}
               >
                 <Text
                   style={[
                     styles.segmentLabel,
-                    scheduleType === s && styles.segmentLabelActive,
+                    { color: C.textMuted },
+                    scheduleType === s && { color: C.textPrimary, fontWeight: '600' },
                   ]}
                 >
                   {s === 'daily' ? 'Every day' : 'Specific days'}
@@ -279,36 +287,39 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 
         {/* Target */}
         <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Daily target</Text>
+          <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Daily target</Text>
           <View style={styles.counter}>
             <Pressable
-              style={styles.counterBtn}
+              style={[styles.counterBtn, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}
               onPress={() => setTargetPerDay(Math.max(1, targetPerDay - 1))}
             >
-              <Ionicons name="remove" size={20} color={Colors.textPrimary} />
+              <Ionicons name="remove" size={20} color={C.textPrimary} />
             </Pressable>
-            <Text style={styles.counterVal}>{targetPerDay}</Text>
+            <Text style={[styles.counterVal, { color: C.textPrimary }]}>{targetPerDay}</Text>
             <Pressable
-              style={styles.counterBtn}
+              style={[styles.counterBtn, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}
               onPress={() => setTargetPerDay(Math.min(99, targetPerDay + 1))}
             >
-              <Ionicons name="add" size={20} color={Colors.textPrimary} />
+              <Ionicons name="add" size={20} color={C.textPrimary} />
             </Pressable>
           </View>
-          <Text style={styles.counterHint}>
+          <Text style={[styles.counterHint, { color: C.textMuted }]}>
             Check off {targetPerDay} time{targetPerDay > 1 ? 's' : ''} per scheduled day to complete it
           </Text>
         </View>
 
         {/* Core / important flag */}
         <View style={styles.field}>
-          <Pressable style={styles.coreRow} onPress={() => setIsCore(!isCore)}>
+          <Pressable
+            style={[styles.coreRow, { backgroundColor: C.surfaceAlt, borderColor: C.surfaceBorder }]}
+            onPress={() => setIsCore(!isCore)}
+          >
             <View>
-              <Text style={styles.fieldLabel}>Mark as Important</Text>
-              <Text style={styles.coreHint}>Highlights this habit at the top of your list</Text>
+              <Text style={[styles.fieldLabel, { color: C.textSecondary }]}>Mark as Important</Text>
+              <Text style={[styles.coreHint, { color: C.textMuted }]}>Highlights this habit at the top of your list</Text>
             </View>
-            <View style={[styles.toggle, isCore && styles.toggleOn]}>
-              <View style={[styles.toggleThumb, isCore && styles.toggleThumbOn]} />
+            <View style={[styles.toggle, { backgroundColor: C.surfaceBorder }, isCore && { backgroundColor: C.orange + '55' }]}>
+              <View style={[styles.toggleThumb, { backgroundColor: C.textMuted }, isCore && { backgroundColor: C.orange, alignSelf: 'flex-end' }]} />
             </View>
           </Pressable>
         </View>
@@ -322,7 +333,6 @@ export function HabitFormSheet({ initialValues, onSave, onClose, mode }: Props) 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: Colors.surface,
     borderTopLeftRadius: Radius.xl,
     borderTopRightRadius: Radius.xl,
   },
@@ -330,7 +340,6 @@ const styles = StyleSheet.create({
     width: 40,
     height: 4,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceBorder,
     alignSelf: 'center',
     marginTop: Spacing.md,
     marginBottom: Spacing.sm,
@@ -342,11 +351,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.base,
     paddingVertical: Spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: Colors.surfaceBorder,
   },
-  title: { color: Colors.textPrimary, fontSize: Typography.base, fontWeight: '700' },
-  saveBtn: { color: Colors.orange, fontSize: Typography.base, fontWeight: '700' },
-  saveBtnDisabled: { color: Colors.textMuted },
+  title: { fontSize: Typography.base, fontWeight: '700' },
+  saveBtn: { fontSize: Typography.base, fontWeight: '700' },
   content: { paddingHorizontal: Spacing.base, paddingTop: Spacing.base, gap: Spacing.base },
 
   // Preview
@@ -370,19 +377,15 @@ const styles = StyleSheet.create({
   // Fields
   field: { gap: Spacing.sm },
   fieldLabel: {
-    color: Colors.textSecondary,
     fontSize: Typography.sm,
     fontWeight: '600',
   },
   input: {
-    backgroundColor: Colors.surfaceAlt,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.md,
     height: 48,
-    color: Colors.textPrimary,
     fontSize: Typography.base,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
 
   // Palette
@@ -394,10 +397,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  swatchSelected: {
-    borderWidth: 2,
-    borderColor: Colors.white,
-  },
 
   // Icon grid
   iconGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
@@ -407,12 +406,9 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: Spacing.sm,
     borderRadius: Radius.md,
-    backgroundColor: Colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
   iconLabel: {
-    color: Colors.textMuted,
     fontSize: 9,
     textAlign: 'center',
   },
@@ -420,11 +416,9 @@ const styles = StyleSheet.create({
   // Schedule segmented control
   segmented: {
     flexDirection: 'row',
-    backgroundColor: Colors.surfaceAlt,
     borderRadius: Radius.md,
     padding: 3,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
   segment: {
     flex: 1,
@@ -432,9 +426,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: Radius.sm,
   },
-  segmentActive: { backgroundColor: Colors.surface },
-  segmentLabel: { color: Colors.textMuted, fontSize: Typography.sm },
-  segmentLabelActive: { color: Colors.textPrimary, fontWeight: '600' },
+  segmentLabel: { fontSize: Typography.sm },
 
   // Counter
   counter: {
@@ -447,50 +439,38 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
   counterVal: {
-    color: Colors.textPrimary,
     fontSize: Typography['2xl'],
     fontWeight: '700',
     minWidth: 32,
     textAlign: 'center',
   },
-  counterHint: { color: Colors.textMuted, fontSize: Typography.xs, lineHeight: 18 },
+  counterHint: { fontSize: Typography.xs, lineHeight: 18 },
 
   // Core toggle
   coreRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceAlt,
     borderRadius: Radius.lg,
     padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
   },
-  coreHint: { color: Colors.textMuted, fontSize: Typography.xs, marginTop: 2 },
+  coreHint: { fontSize: Typography.xs, marginTop: 2 },
   toggle: {
     width: 44,
     height: 24,
     borderRadius: Radius.full,
-    backgroundColor: Colors.surfaceBorder,
     padding: 2,
     justifyContent: 'center',
   },
-  toggleOn: { backgroundColor: Colors.orange + '55' },
   toggleThumb: {
     width: 20,
     height: 20,
     borderRadius: Radius.full,
-    backgroundColor: Colors.textMuted,
-  },
-  toggleThumbOn: {
-    backgroundColor: Colors.orange,
-    alignSelf: 'flex-end',
   },
 });

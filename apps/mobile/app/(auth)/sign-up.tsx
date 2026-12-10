@@ -35,6 +35,7 @@ export default function SignUpScreen() {
     inputLabel: { color: Colors.textSecondary },
     inputWrap: { backgroundColor: Colors.surface, borderColor: Colors.surfaceBorder },
     input: { color: Colors.textPrimary },
+    primaryBtn: { backgroundColor: Colors.orange },
     primaryBtnText: { color: Colors.white },
     switchText: { color: Colors.textSecondary },
     switchAccent: { color: Colors.orange },
@@ -146,7 +147,7 @@ export default function SignUpScreen() {
           </View>
 
           <TouchableOpacity
-            style={[styles.primaryBtn, loading && { opacity: 0.7 }]}
+            style={[styles.primaryBtn, t.primaryBtn, loading && { opacity: 0.7 }]}
             onPress={handleSignUp}
             activeOpacity={0.85}
             disabled={loading}
@@ -177,36 +178,36 @@ export default function SignUpScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: Colors.bg },
+  root: { flex: 1 },
   kav: { flex: 1 },
   scroll: { flex: 1 },
   back: { padding: Spacing.base, alignSelf: 'flex-start' },
   content: { paddingHorizontal: Spacing['2xl'], paddingBottom: Spacing['3xl'] },
   header: { alignItems: 'center', marginBottom: Spacing['2xl'], gap: Spacing.sm },
   emoji: { fontSize: 40 },
-  title: { color: Colors.textPrimary, fontSize: Typography['2xl'], fontWeight: '700' },
-  subtitle: { color: Colors.textSecondary, fontSize: Typography.sm },
+  title: { fontSize: Typography['2xl'], fontWeight: '700' },
+  subtitle: { fontSize: Typography.sm },
   form: { gap: Spacing.base, marginBottom: Spacing.lg },
   inputGroup: { gap: Spacing.xs },
-  inputLabel: { color: Colors.textSecondary, fontSize: Typography.sm, fontWeight: '500' },
+  inputLabel: { fontSize: Typography.sm, fontWeight: '500' },
   inputWrap: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: Colors.surface, borderRadius: Radius.md,
+    borderRadius: Radius.md,
     paddingHorizontal: Spacing.md, borderWidth: 1,
-    borderColor: Colors.surfaceBorder, height: 48,
+    height: 48,
   },
   inputIcon: { marginRight: Spacing.sm },
-  input: { flex: 1, color: Colors.textPrimary, fontSize: Typography.base },
+  input: { flex: 1, fontSize: Typography.base },
   primaryBtn: {
-    backgroundColor: Colors.orange, borderRadius: Radius.full,
+    borderRadius: Radius.full,
     height: 52, alignItems: 'center', justifyContent: 'center',
   },
-  primaryBtnText: { color: Colors.white, fontSize: Typography.base, fontWeight: '700' },
+  primaryBtnText: { fontSize: Typography.base, fontWeight: '700' },
   switchLink: { alignItems: 'center', marginTop: Spacing.xl },
-  switchText: { color: Colors.textSecondary, fontSize: Typography.sm },
-  switchAccent: { color: Colors.orange, fontWeight: '600' },
+  switchText: { fontSize: Typography.sm },
+  switchAccent: { fontWeight: '600' },
   terms: {
-    color: Colors.textMuted, fontSize: Typography.xs,
+    fontSize: Typography.xs,
     textAlign: 'center', marginTop: Spacing.xl, lineHeight: 18,
   },
 });
